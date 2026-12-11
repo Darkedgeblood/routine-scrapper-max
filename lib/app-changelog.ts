@@ -3,13 +3,12 @@
  * per device so the notice appears once for each changelog revision.
  */
 export const APP_CHANGELOG = {
-  id: 'web-2026-11-01-midterm-class-pause',
-  date: 'November 1, 2026',
+  id: 'web-2026-12-12-final-exam-routine',
+  date: 'December 12, 2026',
   items: [
-    'All Batch 69 classes, including retakes, are paused during the midterm period (Oct 28–Nov 4).',
-    'The CSE221 midterm card now shows room-by-room seat counts for sections 69_A through 69_P, and CSE215 allocations are available for sections 69_I through 69_P.',
-    'Quiz, assignment, and presentation dates now stand out in the day bar, and matching class cards get a yellow outline.',
-    'Small APK updates no longer interrupt you; install prompts are reserved for major or critical releases.',
+    'The Fall 2026 final exam routine is now live for Batch 69: CSE221 on Dec 19, CSE215 on Dec 21, and AOL101 on Dec 23, all at 11:45 AM–1:45 PM (Slot B).',
+    'A new final exam card appears above your schedule with the countdown, dates, and times for every exam.',
+    'Regular and retake classes are paused on Dec 19, 21, and 23. Classes continue as usual between exam days.',
   ],
 } as const
 

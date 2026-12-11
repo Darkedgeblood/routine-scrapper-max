@@ -15,6 +15,7 @@ import { ReminderSheet, type CourseOption } from '@/components/reminder-sheet'
 import { FeatureCenterSheet } from '@/components/feature-center-sheet'
 import { DashboardHeader } from '@/components/dashboard-header'
 import { DashboardOverview } from '@/components/dashboard-overview'
+import { FinalExamSchedule } from '@/components/final-exam-schedule'
 import { DashboardReminders } from '@/components/dashboard-reminders'
 import { ClassSchedule } from '@/components/class-schedule'
 import { DayTabBar } from '@/components/day-tab-bar'
@@ -27,9 +28,10 @@ import { BANGLADESH_NATIONAL_HOLIDAYS, getBangladeshNationalHoliday } from '@/li
 import { checkForScheduleChanges, dismissScheduleNotice, type ScheduleNotice } from '@/lib/schedule-changes'
 import { monitorAppUpdates, startApkUpdate, type AppUpdate } from '@/lib/app-updates'
 import {
-  BATCH_69_MIDTERM_PAUSED_CLASS_DATES,
-  filterMidtermPeriodClasses,
-  getBatch69MidtermExams,
+  filterExamPeriodClasses,
+  getBatch69Exams,
+  getBatch69PausedClassDates,
+  isBatch69FinalExamDay,
   isBatch69MidtermPeriod,
 } from '@/lib/exam-routine'
 import { usePersonalRoutine } from '@/hooks/use-personal-routine'
@@ -250,7 +252,7 @@ export default function Page() {
       reminders: reminders.filter((item) => !item.done),
       leadMinutes: notificationLead,
       holidayDates: BANGLADESH_NATIONAL_HOLIDAYS.map((holiday) => holiday.date),
-      pausedClassDates: selectedSection.startsWith('69_') ? BATCH_69_MIDTERM_PAUSED_CLASS_DATES : [],
+      pausedClassDates: getBatch69PausedClassDates(selectedSection),
     }).then((count) => {
       if (!cancelled && notificationsEnabled) {
         setNotificationStatus(count > 0 ? `${count} upcoming alerts scheduled on this device.` : 'No upcoming alerts need scheduling yet.')
@@ -275,8 +277,10 @@ export default function Page() {
   const clockDateKey = now ? toDateKey(now) : null
   const selectedDateKey = selectedDate ? toDateKey(selectedDate) : null
   const midtermPeriod = isBatch69MidtermPeriod(selectedDateKey, selectedSection)
+  const finalExamDay = isBatch69FinalExamDay(selectedDateKey, selectedSection)
+  const examPause = midtermPeriod || finalExamDay
   const selectedExams = useMemo(
-    () => getBatch69MidtermExams(selectedDateKey, selectedSection),
+    () => getBatch69Exams(selectedDateKey, selectedSection),
     [selectedDateKey, selectedSection]
   )
   const reminderNow = useMemo(() => clockDateKey ? parseDateKey(clockDateKey) : null, [clockDateKey])
@@ -290,7 +294,7 @@ export default function Page() {
     [selectedDay, selectedSection, personalClasses]
   )
   const visibleDayClasses = useMemo(
-    () => selectedHoliday ? [] : filterMidtermPeriodClasses(dayClasses, selectedDateKey, selectedSection),
+    () => selectedHoliday ? [] : filterExamPeriodClasses(dayClasses, selectedDateKey, selectedSection),
     [selectedHoliday, dayClasses, selectedDateKey, selectedSection]
   )
   // How many active classes each day of the week has (shown under each day tab).
@@ -305,11 +309,12 @@ export default function Page() {
       }
       const dateKey = date ? toDateKey(date) : null
       const midtermPause = isBatch69MidtermPeriod(dateKey, selectedSection)
+      const examPause = midtermPause || isBatch69FinalExamDay(dateKey, selectedSection)
       counts[day] = source.filter(
         (item) =>
           item.day === FULL_DAYS[day] &&
           (item.section === selectedSection || item.isRetake) &&
-          !midtermPause &&
+          !examPause &&
           !isInactive(item, skippedCourses, skippedLabs, labGroup)
       ).length
     }
@@ -344,7 +349,7 @@ export default function Page() {
       selectedSectionClasses,
       selectedSection,
       weeks,
-      selectedSection.startsWith('69_') ? BATCH_69_MIDTERM_PAUSED_CLASS_DATES : []
+      getBatch69PausedClassDates(selectedSection)
     ),
     [selectedSectionClasses, selectedSection]
   )
@@ -381,13 +386,16 @@ export default function Page() {
   const upcomingClass = isViewingToday
     ? activeClasses.find((item) => item.startMinutes > currentMinutes)
     : activeClasses[0]
+  const examLabel = selectedExams[0]?.kind === 'final' ? 'Final exam' : 'Midterm exam'
   const upNextLabel = selectedHoliday
     ? 'National holiday'
     : selectedExams.length > 0
-      ? 'Midterm exam'
+      ? examLabel
       : midtermPeriod
         ? 'Midterm exam period'
-        : isViewingToday ? 'Next up' : 'First class'
+        : finalExamDay
+          ? 'Final exam day'
+          : isViewingToday ? 'Next up' : 'First class'
   const upNextEmpty = isViewingToday && activeClasses.length > 0 ? 'No more classes' : 'No classes'
 
   const upNextDetail = selectedHoliday
@@ -396,6 +404,8 @@ export default function Page() {
     ? `${selectedExams[0].courseCode} · ${selectedExams[0].startTime} - ${selectedExams[0].endTime}`
     : midtermPeriod
     ? 'All classes are paused during exams'
+    : finalExamDay
+    ? 'All classes are paused for the final exam'
     : upcomingClass
     ? `${upcomingClass.courseCode} · ${upcomingClass.startTime} - ${upcomingClass.endTime}`
     : upNextEmpty
@@ -417,8 +427,8 @@ export default function Page() {
     ? { dot: 'bg-slate-400', label: `Viewing ${FULL_DAYS[selectedDay]}`, pulse: false }
     : selectedHoliday
     ? { dot: 'bg-slate-400', label: `${selectedHoliday.name} holiday`, pulse: false }
-    : midtermPeriod
-    ? { dot: 'bg-slate-400', label: selectedExams[0] ? `Midterm exam · ${selectedExams[0].courseCode}` : 'Midterm exam period', pulse: false }
+    : examPause
+    ? { dot: 'bg-slate-400', label: selectedExams[0] ? `${examLabel} · ${selectedExams[0].courseCode}` : midtermPeriod ? 'Midterm exam period' : 'Final exam day', pulse: false }
     : ongoingClass
     ? { dot: 'bg-[#30D158]', label: `In session · ${ongoingClass.courseCode}`, pulse: true }
     : upcomingClass
@@ -465,6 +475,8 @@ export default function Page() {
             totalDurationMinutes={totalDurationMinutes}
           />
 
+          <FinalExamSchedule todayKey={clockDateKey} />
+
           <DashboardReminders
             isSignedIn={!!auth.user}
             dayReminders={dayReminders}
@@ -484,8 +496,8 @@ export default function Page() {
             sectionHasData={sectionHasData}
             personal={personal}
             selectedHoliday={selectedHoliday}
-            midtermPeriod={midtermPeriod}
-            midtermExams={selectedExams}
+            examPause={examPause}
+            exams={selectedExams}
             highlightedCourseCodes={highlightedCourseCodes}
             visibleDayClasses={visibleDayClasses}
             skippedCourses={skippedCourses}

@@ -5,7 +5,7 @@ import { ArrowDown, CalendarDays, Coffee, MapPin, Users } from 'lucide-react'
 
 import { DAYS, FULL_DAYS, TEACHERS, type RoutineItem } from '@/lib/routine-data'
 import type { BangladeshNationalHoliday } from '@/lib/bangladesh-holidays'
-import type { MidtermExam } from '@/lib/exam-routine'
+import type { Exam } from '@/lib/exam-routine'
 import { isInactive, isOtherLabGroup, isSkippedCourse, teacherLabel, type RoutineDay } from '@/lib/routine-view'
 
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF]/60 dark:focus-visible:ring-[#0A84FF]/60'
@@ -19,8 +19,8 @@ type ClassScheduleProps = {
   sectionHasData: boolean
   personal: boolean
   selectedHoliday: BangladeshNationalHoliday | null
-  midtermPeriod: boolean
-  midtermExams: MidtermExam[]
+  examPause: boolean
+  exams: Exam[]
   highlightedCourseCodes: string[]
   visibleDayClasses: RoutineItem[]
   skippedCourses: string[]
@@ -38,8 +38,8 @@ export const ClassSchedule = memo(function ClassSchedule({
   sectionHasData,
   personal,
   selectedHoliday,
-  midtermPeriod,
-  midtermExams,
+  examPause,
+  exams,
   highlightedCourseCodes,
   visibleDayClasses,
   skippedCourses,
@@ -97,12 +97,12 @@ export const ClassSchedule = memo(function ClassSchedule({
         onTouchEnd={finishSwipe}
         onTouchCancel={() => { touchStart.current = null }}
       >
-        {midtermPeriod && (
+        {examPause && (
           <div className="panel panel-dim rounded-2xl px-4 py-3 text-[13px] text-slate-600 dark:text-slate-300">
-            All classes, including retakes, are paused during the Batch 69 midterm exam period (Oct 28–Nov 4).
+            All classes, including retakes, are paused on Batch 69 exam days (midterms Oct 28–Nov 4, finals Dec 19–23).
           </div>
         )}
-        {midtermExams.map((exam) => (
+        {exams.map((exam) => (
           <article key={`${exam.date}-${exam.courseCode}`} className="panel flex items-stretch gap-3.5 rounded-2xl p-4 sm:gap-5">
             <div className="flex w-[84px] shrink-0 flex-col justify-center border-r border-slate-200 pr-3 dark:border-white/10 sm:w-[96px] sm:pr-4">
               <span className="whitespace-nowrap text-[12px] font-semibold tabular-nums sm:text-[14px]">{exam.startTime}</span>
@@ -112,10 +112,10 @@ export const ClassSchedule = memo(function ClassSchedule({
             <div className="min-w-0 flex-1 self-center">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-[16px] font-semibold">{exam.courseCode}</h3>
-                <span className="rounded-full bg-[#007AFF]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#007AFF] dark:bg-[#0A84FF]/15 dark:text-[#0A84FF]">Midterm exam</span>
+                <span className="rounded-full bg-[#007AFF]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#007AFF] dark:bg-[#0A84FF]/15 dark:text-[#0A84FF]">{exam.kind === 'final' ? 'Final exam' : 'Midterm exam'}</span>
               </div>
               <p className="mt-1 text-[14px] text-slate-500 dark:text-slate-400">{exam.courseTitle}</p>
-              <p className="mt-2 text-[12px] font-medium text-slate-400 dark:text-slate-500">Batch 69</p>
+              <p className="mt-2 text-[12px] font-medium text-slate-400 dark:text-slate-500">Batch 69 · {exam.slot}</p>
               <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/[0.03]">
                 {exam.seatAllocation ? (
                   <>
@@ -136,7 +136,11 @@ export const ClassSchedule = memo(function ClassSchedule({
                     </ul>
                   </>
                 ) : (
-                  <p className="text-[12px] text-slate-500 dark:text-slate-400">Room details for {selectedSection} aren’t available yet.</p>
+                  <p className="text-[12px] text-slate-500 dark:text-slate-400">
+                    {exam.kind === 'final'
+                      ? 'Seat plan for this exam will be announced by the department.'
+                      : `Room details for ${selectedSection} aren’t available yet.`}
+                  </p>
                 )}
               </div>
             </div>

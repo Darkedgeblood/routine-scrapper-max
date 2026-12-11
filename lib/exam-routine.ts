@@ -1,9 +1,13 @@
-export type MidtermExam = {
+export type ExamKind = 'midterm' | 'final'
+
+export type Exam = {
+  kind: ExamKind
   date: string
   courseCode: string
   courseTitle: string
   startTime: string
   endTime: string
+  slot: string
   seatAllocation: MidtermSeatAllocation | null
 }
 
@@ -13,13 +17,32 @@ export type MidtermSeatAllocation = {
   totalSeats: number
 }
 
-type MidtermExamData = Omit<MidtermExam, 'seatAllocation'> & {
+type MidtermExamData = {
+  date: string
+  courseCode: string
+  courseTitle: string
+  startTime: string
+  endTime: string
   seatAllocationsBySection?: Readonly<Record<string, MidtermSeatAllocation>>
+}
+
+export type FinalExam = {
+  date: string
+  courseCode: string
+  courseTitle: string
+  startTime: string
+  endTime: string
+  slot: string
 }
 
 export const BATCH_69_MIDTERM_PERIOD = {
   start: '2026-10-28',
   end: '2026-11-04',
+} as const
+
+export const BATCH_69_FINAL_EXAM_PERIOD = {
+  start: '2026-12-19',
+  end: '2026-12-23',
 } as const
 
 export const BATCH_69_MIDTERM_PAUSED_CLASS_DATES = [
@@ -33,6 +56,13 @@ export const BATCH_69_MIDTERM_PAUSED_CLASS_DATES = [
   '2026-11-04',
 ] as const
 
+// Final exams fall on Saturday, Monday, and Wednesday; classes resume between them.
+export const BATCH_69_FINAL_EXAM_PAUSED_CLASS_DATES = [
+  '2026-12-19',
+  '2026-12-21',
+  '2026-12-23',
+] as const
+
 function isBatch69Section(section: string) {
   return /^69_[A-P]$/.test(section)
 }
@@ -42,13 +72,24 @@ export function isBatch69MidtermPeriod(date: string | null, section: string) {
     date >= BATCH_69_MIDTERM_PERIOD.start && date <= BATCH_69_MIDTERM_PERIOD.end
 }
 
-/** Hide all routine classes, including personal retakes, during Batch 69 midterms. */
-export function filterMidtermPeriodClasses<T>(
+export function isBatch69FinalExamDay(date: string | null, section: string) {
+  return !!date && isBatch69Section(section) &&
+    (BATCH_69_FINAL_EXAM_PAUSED_CLASS_DATES as readonly string[]).includes(date)
+}
+
+/** Dates where regular and personal retake classes are hidden for Batch 69. */
+export function getBatch69PausedClassDates(section: string): readonly string[] {
+  if (!isBatch69Section(section)) return []
+  return [...BATCH_69_MIDTERM_PAUSED_CLASS_DATES, ...BATCH_69_FINAL_EXAM_PAUSED_CLASS_DATES]
+}
+
+/** Hide routine classes on midterm and final exam days. */
+export function filterExamPeriodClasses<T>(
   classes: T[],
   date: string | null,
   section: string
 ): T[] {
-  return isBatch69MidtermPeriod(date, section) ? [] : classes
+  return isBatch69MidtermPeriod(date, section) || isBatch69FinalExamDay(date, section) ? [] : classes
 }
 
 // Published Batch 69 mid-semester seat allocations, keyed by exam section.
@@ -205,12 +246,58 @@ export const BATCH_69_MIDTERM_EXAMS: readonly MidtermExamData[] = [
   },
 ]
 
-export function getBatch69MidtermExams(date: string | null, section: string): MidtermExam[] {
+// Final examination routine for CSE Batch 69, Fall 2026. Every exam uses Slot B.
+export const BATCH_69_FINAL_EXAMS: readonly FinalExam[] = [
+  {
+    date: '2026-12-19',
+    courseCode: 'CSE221',
+    courseTitle: 'Object Oriented Programming',
+    startTime: '11:45 AM',
+    endTime: '01:45 PM',
+    slot: 'Slot B',
+  },
+  {
+    date: '2026-12-21',
+    courseCode: 'CSE215',
+    courseTitle: 'Electronic Devices and Circuits',
+    startTime: '11:45 AM',
+    endTime: '01:45 PM',
+    slot: 'Slot B',
+  },
+  {
+    date: '2026-12-23',
+    courseCode: 'AOL101',
+    courseTitle: 'Art of Living',
+    startTime: '11:45 AM',
+    endTime: '01:45 PM',
+    slot: 'Slot B',
+  },
+]
+
+export function getBatch69MidtermExams(date: string | null, section: string): Exam[] {
   if (!date || !isBatch69Section(section)) return []
   return BATCH_69_MIDTERM_EXAMS
     .filter((exam) => exam.date === date)
     .map(({ seatAllocationsBySection, ...exam }) => ({
       ...exam,
+      kind: 'midterm' as const,
+      slot: 'Slot B',
       seatAllocation: seatAllocationsBySection?.[section] ?? null,
     }))
+}
+
+export function getBatch69FinalExams(date: string | null, section: string): Exam[] {
+  if (!date || !isBatch69Section(section)) return []
+  return BATCH_69_FINAL_EXAMS
+    .filter((exam) => exam.date === date)
+    .map((exam) => ({
+      ...exam,
+      kind: 'final' as const,
+      seatAllocation: null,
+    }))
+}
+
+/** All published Batch 69 exams for the selected date. */
+export function getBatch69Exams(date: string | null, section: string): Exam[] {
+  return [...getBatch69MidtermExams(date, section), ...getBatch69FinalExams(date, section)]
 }
