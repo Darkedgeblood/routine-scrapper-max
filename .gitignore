@@ -20,6 +20,9 @@ __v0_jsx-dev-runtime.ts
 /next-env.d.ts
 *.tsbuildinfo
 
+# Supabase CLI local state
+/supabase/.temp/
+
 # Common ignores
 node_modules
 .next/
