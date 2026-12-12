@@ -244,11 +244,22 @@
   background: #ffffff;
   border: 1px solid #e5e5ea;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
 }
 .dark .ios-tabbar {
   background: #1c1c1e;
   border-color: rgba(255, 255, 255, 0.1);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+}
+.ios-tabbar[data-dragging='true'] {
+  cursor: grabbing;
+}
+/* A deliberate drag should not leave the pressed day scaled down. */
+.ios-tabbar[data-dragging='true'] .ios-pressable {
+  transform: none !important;
 }
 
 /* Break-time stripes */
@@ -263,7 +274,7 @@
 
 /* Day tab bar: sliding highlight */
 .ios-tab-indicator {
-  transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform 380ms cubic-bezier(0.32, 0.72, 0, 1);
   will-change: transform;
 }
 
