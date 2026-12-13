@@ -14,22 +14,27 @@ function release(build: number, urgency = 'normal'): GitHubApkRelease {
   }
 }
 
-test('ignores minor releases and offers the newest major signed APK', () => {
+test('offers the newest signed APK release, including minor versions', () => {
   assert.deepEqual(
     selectNotifiableApkRelease([release(52), release(51), release(50)]),
     {
-      build: 50,
-      tag: 'apk-build-50',
-      apkUrl: 'https://github.com/Darkedgeblood/routine-scrapper-max/releases/download/apk-build-50/Routine-Scrapper-Max.apk',
+      build: 52,
+      tag: 'apk-build-52',
+      apkUrl: 'https://github.com/Darkedgeblood/routine-scrapper-max/releases/download/apk-build-52/Routine-Scrapper-Max.apk',
       critical: false,
     }
   )
-  assert.equal(selectNotifiableApkRelease([release(52), release(51)]), null)
+  assert.equal(selectNotifiableApkRelease([]), null)
 })
 
-test('allows a critical signed release between major versions', () => {
-  assert.equal(selectNotifiableApkRelease([release(53), release(52, 'critical')])?.build, 52)
-  assert.equal(selectNotifiableApkRelease([release(53), release(52, 'critical')])?.critical, true)
+test('marks critical releases and always prefers the newest release', () => {
+  const critical = selectNotifiableApkRelease([release(53, 'critical'), release(52)])
+  assert.equal(critical?.build, 53)
+  assert.equal(critical?.critical, true)
+
+  const normal = selectNotifiableApkRelease([release(53), release(52, 'critical')])
+  assert.equal(normal?.build, 53)
+  assert.equal(normal?.critical, false)
 })
 
 test('does not offer unsigned, prerelease, draft, or unrelated APK assets', () => {

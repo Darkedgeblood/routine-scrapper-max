@@ -1,5 +1,3 @@
-import { formatApkVersion } from './app-version.ts'
-
 export type GitHubApkRelease = {
   tag_name?: string
   body?: string | null
@@ -18,8 +16,8 @@ export type NotifiableApkRelease = {
 const RELEASE_DOWNLOAD_PREFIX = 'https://github.com/Darkedgeblood/routine-scrapper-max/releases/download/'
 
 /**
- * Offer major APK releases by default. A release explicitly marked critical
- * can still notify users between major versions for a security or native fix.
+ * Offer the newest signed APK release. Every release is surfaced as a normal
+ * update; releases explicitly marked critical get the stronger wording.
  */
 export function selectNotifiableApkRelease(releases: readonly GitHubApkRelease[]): NotifiableApkRelease | null {
   for (const release of releases) {
@@ -28,14 +26,12 @@ export function selectNotifiableApkRelease(releases: readonly GitHubApkRelease[]
     const body = release.body ?? ''
     const apkUrl = release.assets?.find((asset) => asset.name === 'Routine-Scrapper-Max.apk')?.browser_download_url
     const critical = /update[- ]urgency:\s*critical/i.test(body)
-    const major = Number.isSafeInteger(build) && build > 0 && formatApkVersion(build).endsWith('.0')
 
     if (
       release.draft || release.prerelease ||
       !Number.isSafeInteger(build) || build < 1 ||
       !apkUrl || !apkUrl.startsWith(RELEASE_DOWNLOAD_PREFIX) ||
-      !/apk signing:\s*stable/i.test(body) ||
-      (!major && !critical)
+      !/apk signing:\s*stable/i.test(body)
     ) continue
 
     return { build, tag, apkUrl, critical }
