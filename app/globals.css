@@ -239,27 +239,50 @@
   box-shadow: none;
 }
 
-/* Floating day tab bar */
-.ios-tabbar {
-  background: #ffffff;
-  border: 1px solid #e5e5ea;
+/* Floating day navigation: liquid droplet indicator */
+.liquid-nav {
+  /* Android 11 WebView cannot blur what is behind it, so the bar leans on a
+     translucent tint that stays readable with or without backdrop support. */
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(60, 60, 67, 0.12);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
   touch-action: pan-y;
   -webkit-user-select: none;
   user-select: none;
   cursor: grab;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
-.dark .ios-tabbar {
-  background: #1c1c1e;
+.dark .liquid-nav {
+  background: rgba(28, 28, 30, 0.94);
   border-color: rgba(255, 255, 255, 0.1);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
 }
-.ios-tabbar[data-dragging='true'] {
+.liquid-nav[data-dragging='true'] {
   cursor: grabbing;
 }
-/* A deliberate drag should not leave the pressed day scaled down. */
-.ios-tabbar[data-dragging='true'] .ios-pressable {
-  transform: none !important;
+
+/* The droplet lives on the top border and is driven entirely by spring physics. */
+.liquid-nav-pill {
+  margin-top: -2px;
+  background: linear-gradient(90deg, #007aff, #5ac8fa);
+  box-shadow: 0 0 10px rgba(0, 122, 255, 0.55), 0 0 2px rgba(0, 122, 255, 0.9);
+  will-change: transform, width;
+}
+.dark .liquid-nav-pill {
+  background: linear-gradient(90deg, #0a84ff, #64d2ff);
+  box-shadow: 0 0 12px rgba(10, 132, 255, 0.6), 0 0 2px rgba(10, 132, 255, 0.95);
+}
+
+/* No rigid press ripple or scale; the droplet carries the motion instead. */
+.liquid-nav-item {
+  -webkit-tap-highlight-color: transparent;
+  transition: color 160ms ease;
+}
+.liquid-nav-item:active {
+  transform: none;
+  background: transparent;
 }
 
 /* Break-time stripes */
@@ -272,12 +295,7 @@
   border-color: rgba(255, 255, 255, 0.14);
 }
 
-/* Day tab bar: sliding highlight */
-.ios-tab-indicator {
-  transition: transform 380ms cubic-bezier(0.32, 0.72, 0, 1);
-  will-change: transform;
-}
-
+/* iOS-style press feedback for the rest of the app */
 .ios-pressable {
   -webkit-tap-highlight-color: transparent;
   transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 140ms ease, color 140ms ease;
@@ -426,8 +444,5 @@
     animation: none;
   }
   .sheet-surface, .sheet-backdrop, .ios-pressable, .settings-segmented > button { transition: none; }
-  .ios-tab-indicator {
-    transition: none;
-  }
 }
 

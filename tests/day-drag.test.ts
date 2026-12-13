@@ -7,7 +7,6 @@ import {
   isHorizontalDayDrag,
   isOwnDayCaptureLoss,
   needsExplicitPointerCapture,
-  residualDayDragOffset,
 } from '../lib/day-drag.ts'
 
 test('captures the pointer only for a mouse so touch keeps its own target', () => {
@@ -44,7 +43,6 @@ test('falls back to a resting pill for unusable measurements', () => {
   assert.equal(clampDayDrag(80, 0, 0, 7), 0)
   assert.equal(clampDayDrag(Number.NaN, 2, 50, 7), 0)
   assert.equal(dayIndexAtOffset(0, 80, 0, 7), 0)
-  assert.equal(residualDayDragOffset(0, 2, 80, 0), 0)
 })
 
 test('snaps to the nearest day and clamps at both ends', () => {
@@ -54,15 +52,4 @@ test('snaps to the nearest day and clamps at both ends', () => {
   assert.equal(dayIndexAtOffset(3, -74, 50, 7), 2)
   assert.equal(dayIndexAtOffset(0, -90, 50, 7), 0)
   assert.equal(dayIndexAtOffset(6, 500, 50, 7), 6)
-})
-
-test('release offset keeps the pill visually still while the index changes', () => {
-  const startIndex = 2
-  const targetIndex = 4
-  const tabWidth = 50
-  const offset = 30
-  const residual = residualDayDragOffset(startIndex, targetIndex, offset, tabWidth)
-
-  assert.equal(residual, -70)
-  assert.equal(startIndex * tabWidth + offset, targetIndex * tabWidth + residual)
 })

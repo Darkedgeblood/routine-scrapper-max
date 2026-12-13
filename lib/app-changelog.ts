@@ -3,12 +3,13 @@
  * per device so the notice appears once for each changelog revision.
  */
 export const APP_CHANGELOG = {
-  id: 'web-2026-12-13-draggable-day-bar',
+  id: 'web-2026-12-13-liquid-day-bar',
   date: 'December 13, 2026',
   items: [
-    'The day selector at the bottom is now draggable — pull the highlight across the week and it glides to the nearest day.',
-    'The highlight follows your finger, previews each day as it passes, and springs into place on release.',
-    'Regular taps still work exactly as before, and the bar keeps vertical scrolling intact.',
+    'The day selector wears a new liquid droplet highlight on its top edge.',
+    'Its leading edge snaps while the trailing edge stretches behind, then both spring back into the selected day.',
+    'The bar uses a translucent tint instead of a system blur, so it stays smooth on Android 11 and older WebViews.',
+    'Dragging across the week still follows your finger, and taps still select a day without a rigid ripple.',
   ],
 } as const
 

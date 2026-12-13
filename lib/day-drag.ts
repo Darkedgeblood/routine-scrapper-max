@@ -68,17 +68,3 @@ export function dayIndexAtOffset(
   const nearest = Math.round(startIndex + offset / tabWidth)
   return Math.max(0, Math.min(dayCount - 1, nearest))
 }
-
-/**
- * Offset that keeps the pill visually still when the active index changes on
- * release, so the spring home animation starts without a jump.
- */
-export function residualDayDragOffset(
-  startIndex: number,
-  targetIndex: number,
-  offset: number,
-  tabWidth: number
-): number {
-  if (!Number.isFinite(tabWidth) || tabWidth <= 0) return 0
-  return (startIndex - targetIndex) * tabWidth + offset
-}
