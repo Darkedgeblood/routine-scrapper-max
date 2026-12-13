@@ -5,8 +5,25 @@ import {
   clampDayDrag,
   dayIndexAtOffset,
   isHorizontalDayDrag,
+  isOwnDayCaptureLoss,
+  needsExplicitPointerCapture,
   residualDayDragOffset,
 } from '../lib/day-drag.ts'
+
+test('captures the pointer only for a mouse so touch keeps its own target', () => {
+  assert.equal(needsExplicitPointerCapture('mouse'), true)
+  assert.equal(needsExplicitPointerCapture('touch'), false)
+  assert.equal(needsExplicitPointerCapture('pen'), false)
+})
+
+test('ignores capture loss reported by a nested day button', () => {
+  const bar = { name: 'bar' }
+  const dayButton = { name: 'day' }
+
+  assert.equal(isOwnDayCaptureLoss(bar, bar), true)
+  assert.equal(isOwnDayCaptureLoss(dayButton, bar), false)
+  assert.equal(isOwnDayCaptureLoss(null, bar), false)
+})
 
 test('starts a day drag only for a deliberate horizontal gesture', () => {
   assert.equal(isHorizontalDayDrag(12, 3), true)

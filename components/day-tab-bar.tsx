@@ -6,6 +6,8 @@ import {
   clampDayDrag,
   dayIndexAtOffset,
   isHorizontalDayDrag,
+  isOwnDayCaptureLoss,
+  needsExplicitPointerCapture,
   residualDayDragOffset,
 } from '@/lib/day-drag'
 import { DAYS } from '@/lib/routine-data'
@@ -102,7 +104,11 @@ export const DayTabBar = memo(function DayTabBar({ tabDay, onSelectDay, weekDate
       if (!isHorizontalDayDrag(dx, dy)) return
       state.active = true
       suppressClickRef.current = true
-      event.currentTarget.setPointerCapture(event.pointerId)
+      // Touch keeps targeting the day button it started on, so capturing is
+      // unnecessary there; forcing capture hands the pointer over mid gesture.
+      if (needsExplicitPointerCapture(event.pointerType)) {
+        event.currentTarget.setPointerCapture(event.pointerId)
+      }
       setDragging(true)
     }
 
@@ -142,6 +148,7 @@ export const DayTabBar = memo(function DayTabBar({ tabDay, onSelectDay, weekDate
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerCancel}
           onLostPointerCapture={(event) => {
+            if (!isOwnDayCaptureLoss(event.target, event.currentTarget)) return
             const state = dragRef.current
             if (state && state.pointerId === event.pointerId && state.active) endDrag(state, true)
           }}

@@ -14,6 +14,25 @@ export function isHorizontalDayDrag(
 }
 
 /**
+ * Touch and pen pointers keep sending events to the element they started on,
+ * so only a mouse needs the bar to capture the pointer explicitly. Capturing on
+ * touch is what makes the browser hand capture over from the day button mid
+ * gesture and fire a stray capture-loss event.
+ */
+export function needsExplicitPointerCapture(pointerType: string): boolean {
+  return pointerType === 'mouse'
+}
+
+/**
+ * `lostpointercapture` bubbles, so a nested day button losing the browser's
+ * implicit touch capture reaches the bar too. Only a loss reported by the bar
+ * itself means the drag is really over.
+ */
+export function isOwnDayCaptureLoss(target: unknown, bar: unknown): boolean {
+  return target !== null && target === bar
+}
+
+/**
  * Keeps a drag offset inside the bar. Past either end the movement is heavily
  * damped so the pill feels anchored instead of detaching from the bar.
  */
