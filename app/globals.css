@@ -191,30 +191,49 @@
 }
 
 /* Base panel (iOS grouped cell: white card, hairline border, whisper shadow) */
+/* Glass surfaces: the fill is clipped to the padding box while a gradient rim
+   hugs the 1px border. A tapered rim reads as a soft glass edge, where a flat
+   hairline border aliases into visible steps on Android WebView. */
 .panel {
-  background: #ffffff;
-  border: 1px solid #e5e5ea;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  --panel-fill: linear-gradient(180deg, #ffffff 0%, #fcfcfe 100%);
+  --panel-rim: linear-gradient(165deg, rgba(15, 23, 42, 0.11), rgba(15, 23, 42, 0.045) 38%, rgba(15, 23, 42, 0.02) 64%, rgba(15, 23, 42, 0.1));
+  border: 1px solid rgba(15, 23, 42, 0.02);
+  background: var(--panel-fill) padding-box, var(--panel-rim) border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 1px 3px rgba(0, 0, 0, 0.05);
 }
 .dark .panel {
-  background: #1c1c1e; /* iOS systemGray6 */
-  border-color: rgba(255, 255, 255, 0.09);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  --panel-fill: linear-gradient(180deg, #202023 0%, #1b1b1d 100%);
+  --panel-rim: linear-gradient(165deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.05) 38%, rgba(255, 255, 255, 0.03) 66%, rgba(255, 255, 255, 0.12));
+  border-color: rgba(255, 255, 255, 0.02);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 4px 14px rgba(0, 0, 0, 0.35);
 }
 
-/* Currently-happening class: iOS blue accent ring */
+/* Currently-happening class: iOS blue accent rim */
 .ios-now {
-  border-color: rgba(0, 122, 255, 0.55);
+  --panel-rim: linear-gradient(165deg, rgba(0, 122, 255, 0.62), rgba(0, 122, 255, 0.22) 52%, rgba(0, 122, 255, 0.42));
   box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
     0 1px 3px rgba(0, 0, 0, 0.05),
-    0 0 0 1px rgba(0, 122, 255, 0.35);
+    0 0 16px rgba(0, 122, 255, 0.16);
 }
 .dark .ios-now {
-  border-color: rgba(10, 132, 255, 0.65);
+  --panel-rim: linear-gradient(165deg, rgba(10, 132, 255, 0.78), rgba(10, 132, 255, 0.3) 52%, rgba(10, 132, 255, 0.52));
   box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
     0 4px 14px rgba(0, 0, 0, 0.35),
-    0 0 0 1px rgba(10, 132, 255, 0.45),
     0 0 18px rgba(10, 132, 255, 0.22);
+}
+
+/* Blue-tinted info card: same glass rim, just tinted. */
+.panel-accent {
+  --panel-rim: linear-gradient(165deg, rgba(0, 122, 255, 0.34), rgba(0, 122, 255, 0.12) 52%, rgba(0, 122, 255, 0.24));
+}
+.dark .panel-accent {
+  --panel-rim: linear-gradient(165deg, rgba(10, 132, 255, 0.42), rgba(10, 132, 255, 0.16) 52%, rgba(10, 132, 255, 0.3));
 }
 
 /* Segmented control selected pill: inverted fill, iOS-style */
@@ -231,20 +250,75 @@
 
 /* Skipped classes */
 .panel-dim {
-  background: #f7f7f9;
+  --panel-fill: linear-gradient(180deg, #f8f8fa 0%, #f4f4f7 100%);
+  --panel-rim: linear-gradient(165deg, rgba(15, 23, 42, 0.07), rgba(15, 23, 42, 0.03) 55%, rgba(15, 23, 42, 0.06));
   box-shadow: none;
 }
 .dark .panel-dim {
-  background: #131315;
+  --panel-fill: linear-gradient(180deg, #171719 0%, #121214 100%);
+  --panel-rim: linear-gradient(165deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02) 55%, rgba(255, 255, 255, 0.05));
   box-shadow: none;
+}
+
+/* Hover brightens the rim. Painting an opaque border on hover would bring the
+   hard hairline right back. */
+@media (hover: hover) {
+  .panel-hover:hover {
+    --panel-rim: linear-gradient(165deg, rgba(15, 23, 42, 0.17), rgba(15, 23, 42, 0.07) 44%, rgba(15, 23, 42, 0.05) 68%, rgba(15, 23, 42, 0.15));
+  }
+  .dark .panel-hover:hover {
+    --panel-rim: linear-gradient(165deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.08) 44%, rgba(255, 255, 255, 0.06) 68%, rgba(255, 255, 255, 0.18));
+  }
+}
+
+/* Small inset boxes reuse the glass rim so their 1px edges stay smooth too. */
+.rim-inset {
+  --inset-fill: linear-gradient(180deg, rgba(241, 245, 249, 0.9), rgba(241, 245, 249, 0.65));
+  --inset-rim: linear-gradient(165deg, rgba(15, 23, 42, 0.1), rgba(15, 23, 42, 0.035) 55%, rgba(15, 23, 42, 0.08));
+  border: 1px solid rgba(15, 23, 42, 0.02);
+  background: var(--inset-fill) padding-box, var(--inset-rim) border-box;
+}
+.dark .rim-inset {
+  --inset-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.025));
+  --inset-rim: linear-gradient(165deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.09));
+  border-color: rgba(255, 255, 255, 0.02);
+}
+.rim-amber {
+  --inset-fill: linear-gradient(180deg, rgba(255, 159, 10, 0.11), rgba(255, 159, 10, 0.07));
+  --inset-rim: linear-gradient(165deg, rgba(255, 159, 10, 0.4), rgba(255, 159, 10, 0.14) 55%, rgba(255, 159, 10, 0.28));
+}
+.dark .rim-amber {
+  --inset-fill: linear-gradient(180deg, rgba(255, 159, 10, 0.13), rgba(255, 159, 10, 0.08));
+  --inset-rim: linear-gradient(165deg, rgba(255, 179, 64, 0.44), rgba(255, 179, 64, 0.16) 55%, rgba(255, 179, 64, 0.32));
+}
+.rim-blue {
+  --inset-fill: linear-gradient(180deg, rgba(0, 122, 255, 0.07), rgba(0, 122, 255, 0.045));
+  --inset-rim: linear-gradient(165deg, rgba(0, 122, 255, 0.32), rgba(0, 122, 255, 0.11) 55%, rgba(0, 122, 255, 0.24));
+}
+.dark .rim-blue {
+  --inset-fill: linear-gradient(180deg, rgba(10, 132, 255, 0.1), rgba(10, 132, 255, 0.06));
+  --inset-rim: linear-gradient(165deg, rgba(10, 132, 255, 0.38), rgba(10, 132, 255, 0.14) 55%, rgba(10, 132, 255, 0.3));
+}
+.rim-pill {
+  --inset-fill: linear-gradient(180deg, #ffffff, #fafafc);
+  --inset-rim: linear-gradient(165deg, rgba(15, 23, 42, 0.14), rgba(15, 23, 42, 0.05) 55%, rgba(15, 23, 42, 0.11));
+  border: 1px solid rgba(15, 23, 42, 0.02);
+  background: var(--inset-fill) padding-box, var(--inset-rim) border-box;
+}
+.dark .rim-pill {
+  --inset-fill: linear-gradient(180deg, #202023, #1a1a1c);
+  --inset-rim: linear-gradient(165deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05) 55%, rgba(255, 255, 255, 0.1));
+  border-color: rgba(255, 255, 255, 0.02);
 }
 
 /* Floating day navigation: translucent bar with a jelly highlight */
 .liquid-nav {
   /* Android 11 WebView cannot blur what is behind it, so the bar leans on a
-     translucent tint that stays readable with or without backdrop support. */
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(60, 60, 67, 0.12);
+     translucent tint plus a tapered rim instead of a hard hairline. */
+  --nav-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.93));
+  --nav-rim: linear-gradient(170deg, rgba(255, 255, 255, 0.98), rgba(60, 60, 67, 0.1) 42%, rgba(60, 60, 67, 0.07) 66%, rgba(60, 60, 67, 0.16));
+  background: var(--nav-fill) padding-box, var(--nav-rim) border-box;
+  border: 1px solid rgba(15, 23, 42, 0.02);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
   touch-action: pan-y;
   -webkit-user-select: none;
@@ -255,18 +329,28 @@
   backdrop-filter: none;
 }
 .dark .liquid-nav {
-  background: rgba(28, 28, 30, 0.94);
-  border-color: rgba(255, 255, 255, 0.1);
+  --nav-fill: linear-gradient(180deg, rgba(29, 29, 31, 0.95), rgba(27, 27, 29, 0.93));
+  --nav-rim: linear-gradient(170deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.06) 40%, rgba(255, 255, 255, 0.03) 64%, rgba(255, 255, 255, 0.14));
+  border-color: rgba(255, 255, 255, 0.02);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
 }
 .liquid-nav[data-dragging='true'] {
   cursor: grabbing;
 }
 
-/* Jelly highlight: springs stretch it sideways and squash it vertically. */
+/* Jelly highlight: springs stretch it sideways and squash it vertically.
+   The inset rim keeps its edge soft instead of a flat colour step. */
 .liquid-highlight {
   transform-origin: center;
   will-change: transform, width;
+  box-shadow:
+    inset 0 0 0 1px rgba(15, 23, 42, 0.045),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.dark .liquid-highlight {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
 }
 
 /* No rigid press ripple or scale; the spring highlight carries the motion. */
@@ -331,28 +415,48 @@
 
 /* SwiftUI-inspired grouped settings sheets. */
 .settings-sheet {
-  background: #f2f2f7;
+  --sheet-fill: linear-gradient(180deg, #f4f4f8 0%, #f0f0f5 100%);
+  --sheet-rim: linear-gradient(170deg, rgba(15, 23, 42, 0.14), rgba(15, 23, 42, 0.05) 45%, rgba(15, 23, 42, 0.12));
   color: #000;
-  border: 1px solid rgba(60, 60, 67, 0.14);
+  border: 1px solid rgba(15, 23, 42, 0.02);
+  background: var(--sheet-fill) padding-box, var(--sheet-rim) border-box;
   box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.18);
 }
-.dark .settings-sheet { background: #1c1c1e; color: #f5f5f7; border-color: rgba(255, 255, 255, 0.1); }
+.dark .settings-sheet {
+  --sheet-fill: linear-gradient(180deg, #202023 0%, #1b1b1d 100%);
+  --sheet-rim: linear-gradient(170deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.06) 45%, rgba(255, 255, 255, 0.14));
+  color: #f5f5f7;
+  border-color: rgba(255, 255, 255, 0.02);
+}
 .settings-group {
-  border: 1px solid rgba(60, 60, 67, 0.12);
+  --group-fill: linear-gradient(180deg, #ffffff, #fbfbfd);
+  --group-rim: linear-gradient(165deg, rgba(15, 23, 42, 0.1), rgba(15, 23, 42, 0.035) 52%, rgba(15, 23, 42, 0.085));
+  border: 1px solid rgba(15, 23, 42, 0.02);
   border-radius: 16px;
-  background: #fff;
+  background: var(--group-fill) padding-box, var(--group-rim) border-box;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.035);
 }
-.dark .settings-group { background: #2c2c2e; border-color: rgba(255, 255, 255, 0.08); box-shadow: none; }
+.dark .settings-group {
+  --group-fill: linear-gradient(180deg, #2e2e30, #2a2a2c);
+  --group-rim: linear-gradient(165deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03) 52%, rgba(255, 255, 255, 0.07));
+  border-color: rgba(255, 255, 255, 0.02);
+  box-shadow: none;
+}
 .settings-field {
+  --field-fill: linear-gradient(180deg, #f8f8fb, #f4f4f8);
+  --field-rim: linear-gradient(165deg, rgba(15, 23, 42, 0.13), rgba(15, 23, 42, 0.05) 55%, rgba(15, 23, 42, 0.1));
   min-height: 44px;
   border-radius: 12px;
-  border: 1px solid rgba(60, 60, 67, 0.16);
-  background: #f2f2f7;
+  border: 1px solid rgba(15, 23, 42, 0.02);
+  background: var(--field-fill) padding-box, var(--field-rim) border-box;
   color: inherit;
   padding: 10px 12px;
 }
-.dark .settings-field { background: #1c1c1e; border-color: rgba(255, 255, 255, 0.1); }
+.dark .settings-field {
+  --field-fill: linear-gradient(180deg, #1e1e20, #1a1a1c);
+  --field-rim: linear-gradient(165deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.09));
+  border-color: rgba(255, 255, 255, 0.02);
+}
 .settings-field:focus-visible { outline: 2px solid rgba(0, 122, 255, 0.5); outline-offset: 1px; }
 .settings-segmented {
   display: flex;
@@ -383,14 +487,16 @@
   gap: 8px;
 }
 .settings-section-tile {
+  --tile-fill: linear-gradient(180deg, #f5f5f9, #efeff4);
+  --tile-rim: linear-gradient(165deg, rgba(15, 23, 42, 0.13), rgba(15, 23, 42, 0.05) 55%, rgba(15, 23, 42, 0.1));
   display: flex;
   min-width: 0;
   min-height: 44px;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(60, 60, 67, 0.14);
+  border: 1px solid rgba(15, 23, 42, 0.02);
   border-radius: 12px;
-  background: #f2f2f7;
+  background: var(--tile-fill) padding-box, var(--tile-rim) border-box;
   color: #3a3a3c;
   padding: 8px 4px;
   font-size: 13px;
@@ -398,13 +504,21 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.dark .settings-section-tile { border-color: rgba(255, 255, 255, 0.1); background: #1c1c1e; color: #f2f2f7; }
+.dark .settings-section-tile {
+  --tile-fill: linear-gradient(180deg, #202023, #1a1a1c);
+  --tile-rim: linear-gradient(165deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.09));
+  border-color: rgba(255, 255, 255, 0.02);
+  color: #f2f2f7;
+}
 .settings-section-tile.is-selected,
 .dark .settings-section-tile.is-selected {
-  border-color: #007aff;
-  background: #007aff;
+  --tile-fill: linear-gradient(180deg, #1a86ff, #0071eb);
+  --tile-rim: linear-gradient(165deg, rgba(255, 255, 255, 0.6), rgba(0, 122, 255, 0.4) 55%, rgba(0, 90, 200, 0.55));
+  border-color: transparent;
   color: #fff;
-  box-shadow: 0 2px 6px rgba(0, 122, 255, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 2px 6px rgba(0, 122, 255, 0.24);
 }
 .settings-section-tile:focus-visible { outline: 2px solid rgba(0, 122, 255, 0.6); outline-offset: 2px; }
 /* Sheets: transform-only motion (GPU-composited), no opacity animation on the big panel. */
@@ -439,5 +553,3 @@
   }
   .sheet-surface, .sheet-backdrop, .ios-pressable, .settings-segmented > button { transition: none; }
 }
-
-

@@ -81,7 +81,7 @@ export function DashboardHeader({
       </header>
 
       {personal && personalRoutineStatus !== 'ready' && (
-        <div role={personalRoutineStatus === 'error' || personalRoutineStatus === 'missing' ? 'alert' : 'status'} className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[#FF9F0A]/20 bg-[#FF9F0A]/[0.08] px-3 py-2 text-[12px] text-slate-600 dark:text-slate-300">
+        <div role={personalRoutineStatus === 'error' || personalRoutineStatus === 'missing' ? 'alert' : 'status'} className="rim-amber mt-3 flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-[12px] text-slate-600 dark:text-slate-300">
           <span>
             {personalRoutineStatus === 'loading'
               ? 'Loading your private retake routine…'
@@ -96,7 +96,7 @@ export function DashboardHeader({
       )}
 
       {scheduleNotice && (
-        <section role="status" className="panel mt-3 flex items-start gap-2.5 rounded-2xl border border-[#007AFF]/20 p-3 dark:border-[#0A84FF]/20">
+        <section role="status" className="panel panel-accent mt-3 flex items-start gap-2.5 rounded-2xl p-3">
           <CircleAlert className="mt-0.5 size-4 shrink-0 text-[#007AFF] dark:text-[#0A84FF]" />
           <div className="min-w-0 flex-1">
             <button type="button" onClick={onOpenFeatures} className={`block w-full text-left ${FOCUS_RING}`}>
@@ -111,7 +111,7 @@ export function DashboardHeader({
       )}
 
       {appUpdate && (
-        <section role="status" className="panel mt-3 flex items-center gap-3 rounded-2xl border border-[#007AFF]/20 p-3 dark:border-[#0A84FF]/20">
+        <section role="status" className="panel panel-accent mt-3 flex items-center gap-3 rounded-2xl p-3">
           <Download className="size-5 shrink-0 text-[#007AFF] dark:text-[#0A84FF]" />
           <div className="min-w-0 flex-1">
             <p className="text-[13px] font-semibold">{appUpdate.critical ? 'Important app update available' : 'App update available'}</p>

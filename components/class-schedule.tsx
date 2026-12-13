@@ -116,7 +116,7 @@ export const ClassSchedule = memo(function ClassSchedule({
               </div>
               <p className="mt-1 text-[14px] text-slate-500 dark:text-slate-400">{exam.courseTitle}</p>
               <p className="mt-2 text-[12px] font-medium text-slate-400 dark:text-slate-500">Batch 69 · {exam.slot}</p>
-              <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/[0.03]">
+              <div className="rim-inset mt-3 rounded-xl p-3">
                 {exam.seatAllocation ? (
                   <>
                     <div className="flex items-center justify-between gap-2">
@@ -182,7 +182,7 @@ export const ClassSchedule = memo(function ClassSchedule({
               <article className={`panel flex items-stretch gap-3.5 rounded-2xl p-4 transition-colors sm:gap-5 ${
                 hasDueReminder ? 'ring-2 ring-inset ring-[#FFCC00]/80 dark:ring-[#FFD60A]/80' : ''
               } ${
-                ongoing ? 'ios-now' : inactive ? 'panel-dim opacity-50 grayscale' : 'hover:border-slate-300 dark:hover:border-slate-600'
+                ongoing ? 'ios-now' : inactive ? 'panel-dim opacity-50 grayscale' : 'panel-hover'
               }`}>
                 <div className="flex w-[84px] shrink-0 flex-col justify-center border-r border-slate-200 pr-3 dark:border-white/10 sm:w-[96px] sm:pr-4">
                   <span className="whitespace-nowrap text-[12px] font-semibold tabular-nums sm:text-[14px]">{item.startTime}</span>

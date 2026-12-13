@@ -121,7 +121,7 @@ export const FeatureCenterSheet = memo(function FeatureCenterSheet({
 
         <div className="sheet-scrollbar-hidden min-h-0 overflow-y-auto overscroll-contain px-5 pb-[calc(28px+env(safe-area-inset-bottom))]">
           {scheduleNotice && (
-            <section className="mt-3 rounded-2xl border border-[#007AFF]/20 bg-[#007AFF]/[0.06] p-3 dark:border-[#0A84FF]/20 dark:bg-[#0A84FF]/[0.08]">
+            <section className="rim-blue mt-3 rounded-2xl p-3">
               <div className="flex items-start gap-2">
                 <CircleAlert className="mt-0.5 size-4 shrink-0 text-[#007AFF] dark:text-[#0A84FF]" />
                 <div className="min-w-0 flex-1">
@@ -177,7 +177,7 @@ export const FeatureCenterSheet = memo(function FeatureCenterSheet({
                 Enable notifications
               </button>
             )}
-            {notificationsEnabled && <button type="button" onClick={() => void onTestNotification()} className={`mt-3 w-full rounded-full border border-slate-200 py-2 text-[12px] font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300 ${FOCUS}`}>Send test alert</button>}
+            {notificationsEnabled && <button type="button" onClick={() => void onTestNotification()} className={`rim-pill mt-3 w-full rounded-full py-2 text-[12px] font-semibold text-slate-600 dark:text-slate-300 ${FOCUS}`}>Send test alert</button>}
             {notificationStatus && <p role="status" className="mt-2 text-[12px] text-slate-500 dark:text-slate-400">{notificationStatus}</p>}
             {notificationError && <p role="alert" className="mt-2 text-[12px] text-amber-600 dark:text-amber-400">{notificationError}</p>}
             {notificationsEnabled && !('Notification' in window) && <p className="mt-2 text-[11px] text-slate-400">This browser may not support notifications. The Android app uses scheduled device alerts.</p>}
