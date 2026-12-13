@@ -239,7 +239,7 @@
   box-shadow: none;
 }
 
-/* Floating day navigation: liquid droplet indicator */
+/* Floating day navigation: translucent bar with a jelly highlight */
 .liquid-nav {
   /* Android 11 WebView cannot blur what is behind it, so the bar leans on a
      translucent tint that stays readable with or without backdrop support. */
@@ -263,19 +263,13 @@
   cursor: grabbing;
 }
 
-/* The droplet lives on the top border and is driven entirely by spring physics. */
-.liquid-nav-pill {
-  margin-top: -2px;
-  background: linear-gradient(90deg, #007aff, #5ac8fa);
-  box-shadow: 0 0 10px rgba(0, 122, 255, 0.55), 0 0 2px rgba(0, 122, 255, 0.9);
+/* Jelly highlight: springs stretch it sideways and squash it vertically. */
+.liquid-highlight {
+  transform-origin: center;
   will-change: transform, width;
 }
-.dark .liquid-nav-pill {
-  background: linear-gradient(90deg, #0a84ff, #64d2ff);
-  box-shadow: 0 0 12px rgba(10, 132, 255, 0.6), 0 0 2px rgba(10, 132, 255, 0.95);
-}
 
-/* No rigid press ripple or scale; the droplet carries the motion instead. */
+/* No rigid press ripple or scale; the spring highlight carries the motion. */
 .liquid-nav-item {
   -webkit-tap-highlight-color: transparent;
   transition: color 160ms ease;
@@ -445,4 +439,5 @@
   }
   .sheet-surface, .sheet-backdrop, .ios-pressable, .settings-segmented > button { transition: none; }
 }
+
 

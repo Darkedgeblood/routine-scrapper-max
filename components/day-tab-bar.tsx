@@ -18,7 +18,7 @@ import {
   isOwnDayCaptureLoss,
   needsExplicitPointerCapture,
 } from '@/lib/day-drag'
-import { createLiquidPill, liquidPillWidth } from '@/lib/liquid-nav'
+import { createLiquidHighlight } from '@/lib/liquid-nav'
 import { DAYS } from '@/lib/routine-data'
 import { toDateKey, type Reminder } from '@/lib/reminders'
 import type { RoutineDay } from '@/lib/routine-view'
@@ -41,7 +41,7 @@ type DragState = {
   startIndex: number
   tabWidth: number
   startLeft: number
-  pillWidth: number
+  highlightWidth: number
   offset: number
   active: boolean
 }
@@ -54,7 +54,7 @@ type SlotGeometry = {
 
 export const DayTabBar = memo(function DayTabBar({ tabDay, onSelectDay, weekDates, weekCounts, pendingByDate, todayDay }: DayTabBarProps) {
   const barRef = useRef<HTMLDivElement>(null)
-  const pillRef = useRef<HTMLSpanElement>(null)
+  const highlightRef = useRef<HTMLSpanElement>(null)
   const dragRef = useRef<DragState | null>(null)
   const suppressClickRef = useRef(false)
   const positionedRef = useRef(false)
@@ -65,24 +65,27 @@ export const DayTabBar = memo(function DayTabBar({ tabDay, onSelectDay, weekDate
   const activeIndex = DAYS.indexOf(tabDay)
   const displayIndex = dragging && previewIndex !== null ? previewIndex : activeIndex
 
-  const paint = useCallback((left: number, width: number) => {
-    const pill = pillRef.current
-    if (!pill) return
-    pill.style.width = `${width}px`
-    pill.style.transform = `translate3d(${left}px, 0, 0)`
+  const paint = useCallback((left: number, width: number, squash: number) => {
+    const highlight = highlightRef.current
+    if (!highlight) return
+    highlight.style.width = `${width}px`
+    highlight.style.transform = `translate3d(${left}px, 0, 0) scaleY(${squash})`
   }, [])
 
-  const pill = useMemo(() => createLiquidPill({ paint }), [paint])
+  const highlight = useMemo(() => createLiquidHighlight({ paint }), [paint])
 
   const measureSlot = useCallback((index: number): SlotGeometry | null => {
     const bar = barRef.current
     const button = bar?.querySelectorAll<HTMLButtonElement>('button[data-day]')[index]
-    if (!button || button.offsetWidth <= 0) return null
-    const width = liquidPillWidth(button.offsetWidth)
+    if (!bar || !button) return null
+    const barRect = bar.getBoundingClientRect()
+    const rect = button.getBoundingClientRect()
+    if (rect.width <= 0) return null
+    const border = Number.parseFloat(getComputedStyle(bar).borderLeftWidth) || 0
     return {
-      left: button.offsetLeft + (button.offsetWidth - width) / 2,
-      width,
-      tabWidth: button.offsetWidth,
+      left: rect.left - barRect.left - border,
+      width: rect.width,
+      tabWidth: rect.width,
     }
   }, [])
 
@@ -91,7 +94,7 @@ export const DayTabBar = memo(function DayTabBar({ tabDay, onSelectDay, weekDate
     []
   )
 
-  useEffect(() => () => pill.stop(), [pill])
+  useEffect(() => () => highlight.stop(), [highlight])
 
   // Rest on the selected day, and glide there with the dual-spring stretch
   // whenever the selection changes outside a drag.
@@ -102,12 +105,12 @@ export const DayTabBar = memo(function DayTabBar({ tabDay, onSelectDay, weekDate
     if (!slot) return
     if (!positionedRef.current) {
       positionedRef.current = true
-      pill.snap(slot.left, slot.width)
+      highlight.snap(slot.left, slot.width)
       return
     }
-    if (prefersReducedMotion()) pill.snap(slot.left, slot.width)
-    else pill.moveTo(slot.left, slot.width)
-  }, [activeIndex, measureSlot, pill, prefersReducedMotion])
+    if (prefersReducedMotion()) highlight.snap(slot.left, slot.width)
+    else highlight.moveTo(slot.left, slot.width)
+  }, [activeIndex, measureSlot, highlight, prefersReducedMotion])
 
   useLayoutEffect(() => {
     const bar = barRef.current
@@ -117,11 +120,11 @@ export const DayTabBar = memo(function DayTabBar({ tabDay, onSelectDay, weekDate
       const slot = measureSlot(activeIndexRef.current)
       if (!slot) return
       positionedRef.current = true
-      pill.snap(slot.left, slot.width)
+      highlight.snap(slot.left, slot.width)
     })
     observer.observe(bar)
     return () => observer.disconnect()
-  }, [measureSlot, pill])
+  }, [measureSlot, highlight])
 
   const endDrag = (state: DragState, commit: boolean) => {
     dragRef.current = null
@@ -135,13 +138,13 @@ export const DayTabBar = memo(function DayTabBar({ tabDay, onSelectDay, weekDate
     setPreviewIndex(null)
 
     if (targetIndex !== state.startIndex) {
-      // The selection effect springs the pill from under the finger to the day
-      // it landed on, so the trailing edge stretches across the gap.
+      // The selection effect springs the highlight from under the finger to the
+      // day it landed on, so the trailing edge stretches across the gap.
       onSelectDay(DAYS[targetIndex])
       return
     }
 
-    pill.moveTo(state.startLeft, state.pillWidth)
+    highlight.moveTo(state.startLeft, state.highlightWidth)
   }
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -157,7 +160,7 @@ export const DayTabBar = memo(function DayTabBar({ tabDay, onSelectDay, weekDate
       startIndex: activeIndex,
       tabWidth: slot.tabWidth,
       startLeft: slot.left,
-      pillWidth: slot.width,
+      highlightWidth: slot.width,
       offset: 0,
       active: false,
     }
@@ -178,14 +181,14 @@ export const DayTabBar = memo(function DayTabBar({ tabDay, onSelectDay, weekDate
       if (needsExplicitPointerCapture(event.pointerType)) {
         event.currentTarget.setPointerCapture(event.pointerId)
       }
-      pill.hold(state.startLeft, state.pillWidth)
+      highlight.hold(state.startLeft, state.highlightWidth)
       setDragging(true)
     }
 
     if (event.cancelable) event.preventDefault()
     const offset = clampDayDrag(dx, state.startIndex, state.tabWidth, DAYS.length)
     state.offset = offset
-    pill.hold(state.startLeft + offset, state.pillWidth)
+    highlight.hold(state.startLeft + offset, state.highlightWidth)
     setPreviewIndex(dayIndexAtOffset(state.startIndex, offset, state.tabWidth, DAYS.length))
   }
 
@@ -227,10 +230,10 @@ export const DayTabBar = memo(function DayTabBar({ tabDay, onSelectDay, weekDate
           onDragStart={(event) => event.preventDefault()}
         >
           <span
-            ref={pillRef}
+            ref={highlightRef}
             aria-hidden="true"
-            data-liquid-pill="true"
-            className="liquid-nav-pill pointer-events-none absolute left-0 top-0 h-[4px] rounded-full"
+            data-liquid-highlight="true"
+            className="liquid-highlight pointer-events-none absolute bottom-2 left-0 top-2 rounded-2xl bg-black/5 dark:bg-white/10"
           />
           {DAYS.map((day, index) => {
             const isToday = day === todayDay

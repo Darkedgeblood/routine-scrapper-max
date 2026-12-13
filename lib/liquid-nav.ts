@@ -1,10 +1,10 @@
 /**
- * Spring physics for the day bar's liquid droplet indicator.
+ * Spring physics for the day bar's jelly highlight.
  *
- * The pill is described by two independent edges. The edge travelling toward
- * the newly selected day snaps fast (stiffness 400); the edge left behind lags
- * (stiffness 200). The difference stretches the pill while it moves, which is
- * what gives the droplet its elastic look.
+ * The highlight is described by two independent edges. The edge travelling
+ * toward the newly selected day snaps fast (stiffness 400); the edge left
+ * behind lags (stiffness 200) and is slightly under-damped. The difference
+ * stretches the highlight while it moves, then lets it wobble into place.
  */
 
 /** Stiffness of the edge that travels toward the selected day. */
@@ -13,17 +13,17 @@ export const LEADING_EDGE_STIFFNESS = 400
 /** Stiffness of the edge that is left behind and catches up late. */
 export const TRAILING_EDGE_STIFFNESS = 200
 
-/** Damping ratio; 1 is critically damped, so the pill never wobbles forever. */
+/** Damping ratio for the leading edge; 1 is critically damped, so it snaps. */
 export const SPRING_DAMPING_RATIO = 1
+
+/** The trailing edge is under-damped a little so it wobbles like jelly. */
+export const TRAILING_DAMPING_RATIO = 0.78
 
 /** The simulation runs at a fixed step so motion is identical on any screen. */
 const MAX_SPRING_STEP_SECONDS = 1 / 240
 
 const SETTLE_DISTANCE_PX = 0.15
 const SETTLE_VELOCITY_PX = 0.5
-
-/** How much of a day slot the resting pill covers. */
-export const LIQUID_PILL_WIDTH_RATIO = 0.68
 
 export type SpringEdge = {
   position: number
@@ -32,7 +32,7 @@ export type SpringEdge = {
 
 export type SpringSide = 'left' | 'right'
 
-/** Critical damping keeps a single edge from ringing after it arrives. */
+/** Damping coefficient for a spring, given its stiffness and damping ratio. */
 export function springDamping(stiffness: number, ratio = SPRING_DAMPING_RATIO): number {
   return 2 * ratio * Math.sqrt(Math.max(0, stiffness))
 }
@@ -45,14 +45,15 @@ export function stepSpring(
   edge: SpringEdge,
   target: number,
   stiffness: number,
-  dt: number
+  dt: number,
+  ratio = SPRING_DAMPING_RATIO
 ): SpringEdge {
   if (!Number.isFinite(dt) || dt <= 0 || !Number.isFinite(target)) return edge
 
   const duration = Math.min(dt, 0.064)
   const steps = Math.min(24, Math.max(1, Math.ceil(duration / MAX_SPRING_STEP_SECONDS)))
   const step = duration / steps
-  const damping = springDamping(stiffness)
+  const damping = springDamping(stiffness, ratio)
   let { position, velocity } = edge
 
   for (let index = 0; index < steps; index += 1) {
@@ -83,14 +84,25 @@ export function edgeStiffness(side: SpringSide, direction: number): number {
   return sideIsLeading ? LEADING_EDGE_STIFFNESS : TRAILING_EDGE_STIFFNESS
 }
 
-/** Resting pill width for one day slot. */
-export function liquidPillWidth(tabWidth: number): number {
-  if (!Number.isFinite(tabWidth) || tabWidth <= 0) return 0
-  return Math.max(16, Math.round(tabWidth * LIQUID_PILL_WIDTH_RATIO))
+/** The damping ratio an edge of the given stiffness should use. */
+export function edgeDampingRatio(stiffness: number): number {
+  return stiffness === TRAILING_EDGE_STIFFNESS ? TRAILING_DAMPING_RATIO : SPRING_DAMPING_RATIO
 }
 
 /**
- * Keeps a stretched pill readable: it may grow while travelling but never
+ * Vertical squash for the highlight: stretching sideways thins it, and the
+ * trailing edge's overshoot squeezing it back makes it bulge briefly. That
+ * trade is what reads as jelly rather than a rubber band.
+ */
+export function liquidSquash(width: number, baseWidth: number): number {
+  if (!Number.isFinite(width) || !Number.isFinite(baseWidth) || baseWidth <= 0) return 1
+  const ratio = width / baseWidth
+  if (ratio >= 1) return Math.max(0.84, 1 - (ratio - 1) * 0.14)
+  return Math.min(1.08, 1 + (1 - ratio) * 0.16)
+}
+
+/**
+ * Keeps a stretched highlight readable: it may grow while travelling but never
  * disappears or smears across the whole bar.
  */
 export function clampLiquidWidth(width: number, baseWidth: number, minWidth = 12): number {
@@ -99,35 +111,35 @@ export function clampLiquidWidth(width: number, baseWidth: number, minWidth = 12
   return Math.min(maxWidth, Math.max(minWidth, width))
 }
 
-export type LiquidPillPaint = (left: number, width: number) => void
+export type LiquidHighlightPaint = (left: number, width: number, squash: number) => void
 
 type FrameRequest = (callback: () => void) => number
 type FrameCancel = (handle: number) => void
 
-export type LiquidPillOptions = {
-  paint: LiquidPillPaint
+export type LiquidHighlightOptions = {
+  paint: LiquidHighlightPaint
   now?: () => number
   requestFrame?: FrameRequest
   cancelFrame?: FrameCancel
 }
 
-export type LiquidPill = {
+export type LiquidHighlight = {
   /** Jumps to a resting slot without animating. */
   snap(left: number, width: number): void
   /** Animates to a resting slot with the dual-spring stretch. */
   moveTo(left: number, width: number): void
-  /** Places the pill under the finger 1:1 while dragging. */
+  /** Places the highlight under the finger 1:1 while dragging. */
   hold(left: number, width: number): void
   stop(): void
   isAnimating(): boolean
 }
 
-export function createLiquidPill({
+export function createLiquidHighlight({
   paint,
   now = () => performance.now(),
   requestFrame = (callback) => requestAnimationFrame(callback),
   cancelFrame = (handle) => cancelAnimationFrame(handle),
-}: LiquidPillOptions): LiquidPill {
+}: LiquidHighlightOptions): LiquidHighlight {
   let left = 0
   let right = 0
   let leftVelocity = 0
@@ -136,12 +148,17 @@ export function createLiquidPill({
   let targetRight = 0
   let leftStiffness = LEADING_EDGE_STIFFNESS
   let rightStiffness = LEADING_EDGE_STIFFNESS
+  let leftRatio = SPRING_DAMPING_RATIO
+  let rightRatio = SPRING_DAMPING_RATIO
   let baseWidth = 0
   let frame: number | null = null
   let lastFrameAt = 0
   let animating = false
 
-  const render = () => paint(left, clampLiquidWidth(right - left, baseWidth))
+  const render = () => {
+    const measured = clampLiquidWidth(right - left, baseWidth)
+    paint(left, measured, liquidSquash(measured, baseWidth))
+  }
 
   const stopFrame = () => {
     if (frame !== null) cancelFrame(frame)
@@ -164,8 +181,8 @@ export function createLiquidPill({
     const dt = Math.min(0.064, Math.max(0.001, (at - lastFrameAt) / 1000))
     lastFrameAt = at
 
-    const nextLeft = stepSpring({ position: left, velocity: leftVelocity }, targetLeft, leftStiffness, dt)
-    const nextRight = stepSpring({ position: right, velocity: rightVelocity }, targetRight, rightStiffness, dt)
+    const nextLeft = stepSpring({ position: left, velocity: leftVelocity }, targetLeft, leftStiffness, dt, leftRatio)
+    const nextRight = stepSpring({ position: right, velocity: rightVelocity }, targetRight, rightStiffness, dt, rightRatio)
 
     left = nextLeft.position
     leftVelocity = nextLeft.velocity
@@ -203,6 +220,8 @@ export function createLiquidPill({
       const direction = springTravelDirection((left + right) / 2, nextLeft + width / 2)
       leftStiffness = edgeStiffness('left', direction)
       rightStiffness = edgeStiffness('right', direction)
+      leftRatio = edgeDampingRatio(leftStiffness)
+      rightRatio = edgeDampingRatio(rightStiffness)
 
       targetLeft = nextLeft
       targetRight = nextLeft + width

@@ -3,14 +3,16 @@ import assert from 'node:assert/strict'
 
 import {
   clampLiquidWidth,
-  createLiquidPill,
+  createLiquidHighlight,
+  edgeDampingRatio,
   edgeStiffness,
   isSpringSettled,
   LEADING_EDGE_STIFFNESS,
-  liquidPillWidth,
+  liquidSquash,
   springDamping,
   springTravelDirection,
   stepSpring,
+  TRAILING_DAMPING_RATIO,
   TRAILING_EDGE_STIFFNESS,
 } from '../lib/liquid-nav.ts'
 
@@ -24,6 +26,9 @@ test('the leading edge snaps at 400 and the trailing edge lags at 200', () => {
   assert.equal(edgeStiffness('right', -1), 200)
   assert.equal(edgeStiffness('left', 0), 400)
   assert.equal(edgeStiffness('right', 0), 400)
+
+  assert.equal(edgeDampingRatio(LEADING_EDGE_STIFFNESS), 1)
+  assert.equal(edgeDampingRatio(TRAILING_EDGE_STIFFNESS), TRAILING_DAMPING_RATIO)
 })
 
 test('travel direction ignores sub-pixel noise and settles in place', () => {
@@ -58,6 +63,21 @@ test('the faster spring arrives first and both settle without overshoot', () => 
   assert.ok(isSpringSettled(trailing, 100))
 })
 
+test('the trailing edge wobbles slightly past its target for the jelly feel', () => {
+  let trailing = { position: 0, velocity: 0 }
+  let furthest = 0
+
+  for (let frame = 0; frame < 120; frame += 1) {
+    trailing = stepSpring(trailing, 100, TRAILING_EDGE_STIFFNESS, 1 / 60, TRAILING_DAMPING_RATIO)
+    furthest = Math.max(furthest, trailing.position)
+  }
+
+  assert.ok(TRAILING_DAMPING_RATIO < 1)
+  assert.ok(furthest > 100.3, 'the trailing edge should overshoot a little')
+  assert.ok(furthest < 108, 'the overshoot should stay subtle')
+  assert.ok(isSpringSettled(trailing, 100))
+})
+
 test('long frames stay stable, and unusable frames are ignored', () => {
   const edge = { position: 0, velocity: 0 }
   const afterLongFrame = stepSpring(edge, 100, LEADING_EDGE_STIFFNESS, 0.5)
@@ -68,12 +88,18 @@ test('long frames stay stable, and unusable frames are ignored', () => {
   assert.deepEqual(stepSpring(edge, 100, 400, Number.NaN), edge)
 })
 
-test('pill width follows the slot and stays within readable bounds', () => {
-  assert.equal(liquidPillWidth(57), 39)
-  assert.equal(liquidPillWidth(0), 0)
-  assert.equal(clampLiquidWidth(39, 39), 39)
-  assert.equal(clampLiquidWidth(4, 39), 12)
-  assert.equal(clampLiquidWidth(400, 39), 39 * 3.2)
+test('the highlight thins when stretched and bulges when squeezed', () => {
+  assert.equal(liquidSquash(56, 56), 1)
+  assert.ok(Math.abs(liquidSquash(80, 56) - 0.94) < 0.001)
+  assert.equal(liquidSquash(400, 56), 0.84)
+  assert.ok(liquidSquash(50, 56) > 1, 'a squeezed highlight should thicken')
+  assert.ok(liquidSquash(50, 56) < 1.02, 'the bulge should stay subtle')
+  assert.equal(liquidSquash(20, 56), 1.08)
+  assert.equal(liquidSquash(10, 0), 1)
+
+  assert.equal(clampLiquidWidth(56, 56), 56)
+  assert.equal(clampLiquidWidth(4, 56), 12)
+  assert.equal(clampLiquidWidth(400, 56), 56 * 3.2)
 })
 
 function createFramePump() {
@@ -96,51 +122,55 @@ function createFramePump() {
   }
 }
 
-test('moving stretches the droplet, then rests it on the new day', () => {
+test('moving stretches the highlight like jelly, then rests it on the new day', () => {
   let time = 0
   const frames = createFramePump()
-  const paints: { left: number; width: number }[] = []
-  const pill = createLiquidPill({
-    paint: (left, width) => paints.push({ left, width }),
+  const paints: { left: number; width: number; squash: number }[] = []
+  const highlight = createLiquidHighlight({
+    paint: (left, width, squash) => paints.push({ left, width, squash }),
     now: () => time,
     requestFrame: frames.request,
     cancelFrame: frames.cancel,
   })
 
-  pill.snap(0, 40)
-  assert.deepEqual(paints.at(-1), { left: 0, width: 40 })
+  highlight.snap(0, 40)
+  assert.deepEqual(paints.at(-1), { left: 0, width: 40, squash: 1 })
 
-  pill.moveTo(120, 40)
-  assert.equal(pill.isAnimating(), true)
+  highlight.moveTo(120, 40)
+  assert.equal(highlight.isAnimating(), true)
 
   const widths: number[] = []
-  for (let frame = 0; frame < 60 && pill.isAnimating(); frame += 1) {
+  const squashes: number[] = []
+  for (let frame = 0; frame < 60 && highlight.isAnimating(); frame += 1) {
     time += 1000 / 60
     frames.pump()
     widths.push(paints.at(-1)!.width)
+    squashes.push(paints.at(-1)!.squash)
   }
 
-  assert.equal(pill.isAnimating(), false)
+  assert.equal(highlight.isAnimating(), false)
   assert.equal(frames.pending(), 0)
-  assert.ok(Math.max(...widths) > 40, 'the pill should stretch wider than its resting width')
-  assert.deepEqual(paints.at(-1), { left: 120, width: 40 })
+  assert.ok(Math.max(...widths) > 40, 'the highlight should stretch wider than its resting width')
+  assert.ok(Math.min(...squashes) < 0.97, 'the highlight should squash while stretched')
+  assert.ok(Math.max(...squashes) > 1, 'the squeeze on the way in should thicken it')
+  assert.deepEqual(paints.at(-1), { left: 120, width: 40, squash: 1 })
 })
 
-test('dragging holds the droplet exactly under the finger', () => {
+test('dragging holds the highlight exactly under the finger', () => {
   const frames = createFramePump()
   const paints: { left: number; width: number }[] = []
-  const pill = createLiquidPill({
+  const highlight = createLiquidHighlight({
     paint: (left, width) => paints.push({ left, width }),
     now: () => 0,
     requestFrame: frames.request,
     cancelFrame: frames.cancel,
   })
 
-  pill.snap(0, 40)
-  pill.hold(17.5, 40)
+  highlight.snap(0, 40)
+  highlight.hold(17.5, 40)
 
   assert.deepEqual(paints.at(-1), { left: 17.5, width: 40 })
-  assert.equal(pill.isAnimating(), false)
+  assert.equal(highlight.isAnimating(), false)
   assert.equal(frames.pending(), 0)
 })
 
@@ -148,21 +178,21 @@ test('a new destination mid-flight reverses without exploding the width', () => 
   let time = 0
   const frames = createFramePump()
   const paints: { left: number; width: number }[] = []
-  const pill = createLiquidPill({
+  const highlight = createLiquidHighlight({
     paint: (left, width) => paints.push({ left, width }),
     now: () => time,
     requestFrame: frames.request,
     cancelFrame: frames.cancel,
   })
 
-  pill.snap(0, 40)
-  pill.moveTo(200, 40)
+  highlight.snap(0, 40)
+  highlight.moveTo(200, 40)
   for (let frame = 0; frame < 6; frame += 1) {
     time += 1000 / 60
     frames.pump()
   }
-  pill.moveTo(60, 40)
-  for (let frame = 0; frame < 120 && pill.isAnimating(); frame += 1) {
+  highlight.moveTo(60, 40)
+  for (let frame = 0; frame < 120 && highlight.isAnimating(); frame += 1) {
     time += 1000 / 60
     frames.pump()
     assert.ok(paints.at(-1)!.width > 0)
@@ -170,3 +200,4 @@ test('a new destination mid-flight reverses without exploding the width', () => 
 
   assert.deepEqual(paints.at(-1), { left: 60, width: 40 })
 })
+
