@@ -6,6 +6,16 @@ import type { RoutineItem } from '@/lib/routine-data'
 let browserTimers: ReturnType<typeof setTimeout>[] = []
 const CHANNEL_ID = 'routine-alerts'
 
+export type OneOffClassAlert = {
+  id: string
+  courseCode: string
+  room: string
+  subSection?: string | null
+  startTime: string
+  startMinutes: number
+  dateKey: string
+}
+
 function idFor(value: string, offset = 1) {
   let hash = 2166136261
   for (let i = 0; i < value.length; i++) hash = Math.imul(hash ^ value.charCodeAt(i), 16777619)
@@ -108,6 +118,8 @@ export async function syncScheduledNotifications({
   leadMinutes,
   holidayDates = [],
   pausedClassDates = [],
+  suppressedOccurrences = [],
+  oneOffClassAlerts = [],
 }: {
   enabled: boolean
   classes: RoutineItem[]
@@ -115,6 +127,10 @@ export async function syncScheduledNotifications({
   leadMinutes: number
   holidayDates?: string[]
   pausedClassDates?: readonly string[]
+  /** Weekly occurrences hidden for one date (a class moved to another day). */
+  suppressedOccurrences?: readonly { classId: string; dateKey: string }[]
+  /** Alerts for a class that only meets at this date and time once. */
+  oneOffClassAlerts?: readonly OneOffClassAlert[]
 }): Promise<number> {
   browserTimers.forEach(clearTimeout)
   browserTimers = []
@@ -124,18 +140,33 @@ export async function syncScheduledNotifications({
   const now = new Date()
   const holidayDateSet = new Set(holidayDates)
   const pausedClassDateSet = new Set(pausedClassDates)
+  const suppressedSet = new Set(suppressedOccurrences.map(({ classId, dateKey }) => `${classId}|${dateKey}`))
   const scheduled: { id: number; title: string; body: string; at: Date }[] = []
   for (const item of classes) {
     for (let week = 0; week < 6; week++) {
       const at = nextClassAlarm(item, leadMinutes, week, now)
       const classDate = localDateKey(at)
-      if (at > now && !holidayDateSet.has(classDate) && !pausedClassDateSet.has(classDate)) scheduled.push({
+      if (at > now && !suppressedSet.has(`${item.id}|${classDate}`) && !holidayDateSet.has(classDate) && !pausedClassDateSet.has(classDate)) scheduled.push({
         id: idFor(`class|${item.id}|${at.toISOString()}`),
         title: `Class soon · ${item.courseCode}`,
         body: `${item.startTime} · ${item.room}${item.subSection ? ` · ${item.subSection}` : ''}`,
         at,
       })
     }
+  }
+  for (const alert of oneOffClassAlerts) {
+    const [year, month, day] = alert.dateKey.split('-').map(Number)
+    if (!year || !month || !day) continue
+    const at = new Date(year, month - 1, day)
+    at.setMinutes(alert.startMinutes - leadMinutes)
+    const alarmDate = localDateKey(at)
+    if (at <= now || holidayDateSet.has(alarmDate) || pausedClassDateSet.has(alarmDate)) continue
+    scheduled.push({
+      id: idFor(`oneoff|${alert.id}|${at.toISOString()}`, 500_000),
+      title: `Class soon · ${alert.courseCode}`,
+      body: `${alert.startTime} · ${alert.room}${alert.subSection ? ` · ${alert.subSection}` : ''}`,
+      at,
+    })
   }
   for (const reminder of reminders) {
     if (reminder.done) continue

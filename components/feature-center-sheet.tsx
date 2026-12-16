@@ -5,6 +5,8 @@ import { Bell, CalendarDays, ChevronDown, CircleAlert, MessageSquareWarning, Sha
 
 import type { ScheduleNotice } from '@/lib/schedule-changes'
 import type { RoutineItem } from '@/lib/routine-data'
+import type { ClassMove, CustomRetake, RetakeDraft } from '@/lib/custom-schedule'
+import { CustomScheduleManager } from '@/components/custom-schedule-manager'
 import { useSheetMotion } from '@/components/sheet-motion'
 
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF]/60 dark:focus-visible:ring-[#0A84FF]/60'
@@ -29,6 +31,19 @@ export const FeatureCenterSheet = memo(function FeatureCenterSheet({
   notificationError,
   notificationStatus,
   onExportCalendar,
+  signedIn,
+  onOpenAccount,
+  retakes,
+  moves,
+  hiddenCourses,
+  customBusy,
+  customError,
+  onClearCustomError,
+  onAddRetake,
+  onUpdateRetake,
+  onRemoveRetake,
+  onRemoveMove,
+  onToggleHidden,
 }: {
   open: boolean
   onClose: () => void
@@ -48,6 +63,19 @@ export const FeatureCenterSheet = memo(function FeatureCenterSheet({
   notificationError: string | null
   notificationStatus: string | null
   onExportCalendar: (weeks: number) => void
+  signedIn: boolean
+  onOpenAccount: () => void
+  retakes: CustomRetake[]
+  moves: ClassMove[]
+  hiddenCourses: string[]
+  customBusy: boolean
+  customError: string | null
+  onClearCustomError: () => void
+  onAddRetake: (draft: RetakeDraft) => Promise<boolean>
+  onUpdateRetake: (id: string, draft: RetakeDraft) => Promise<boolean>
+  onRemoveRetake: (id: string) => Promise<boolean>
+  onRemoveMove: (classId: string) => Promise<boolean>
+  onToggleHidden: (courseCode: string) => Promise<boolean>
 }) {
   const sheet = useSheetMotion(open, onClose)
   const [weeks, setWeeks] = useState(16)
@@ -152,6 +180,23 @@ export const FeatureCenterSheet = memo(function FeatureCenterSheet({
             </div>
           </section>
 
+          <CustomScheduleManager
+            signedIn={signedIn}
+            onOpenAccount={onOpenAccount}
+            classes={classes}
+            retakes={retakes}
+            moves={moves}
+            hiddenCourses={hiddenCourses}
+            busy={customBusy}
+            error={customError}
+            onClearError={onClearCustomError}
+            onAddRetake={onAddRetake}
+            onUpdateRetake={onUpdateRetake}
+            onRemoveRetake={onRemoveRetake}
+            onRemoveMove={onRemoveMove}
+            onToggleHidden={onToggleHidden}
+          />
+
           <section className="settings-group mt-3 rounded-2xl p-3.5">
             <div className="flex items-start gap-2.5">
               <Bell className="mt-0.5 size-4 shrink-0 text-[#007AFF] dark:text-[#0A84FF]" />
@@ -202,7 +247,7 @@ export const FeatureCenterSheet = memo(function FeatureCenterSheet({
                 <span>Export calendar (.ics)</span>
               </button>
             </div>
-            <p className="mt-2 text-[11px] text-slate-400 dark:text-slate-500">Classes repeat weekly; holiday listings and one-off room changes aren’t included. The scheduled Batch 69 midterm break is excluded.</p>
+            <p className="mt-2 text-[11px] text-slate-400 dark:text-slate-500">Classes and retakes repeat weekly; holiday listings and one-date moves aren’t included. The scheduled Batch 69 midterm break is excluded.</p>
           </section>
 
           <section className="settings-group mt-3 rounded-2xl p-3.5">

@@ -6,6 +6,7 @@ import { ArrowDown, CalendarDays, Coffee, MapPin, Users } from 'lucide-react'
 import { DAYS, FULL_DAYS, TEACHERS, type RoutineItem } from '@/lib/routine-data'
 import type { BangladeshNationalHoliday } from '@/lib/bangladesh-holidays'
 import type { Exam } from '@/lib/exam-routine'
+import { isHiddenRegular, shortDayFromFull, type ScheduledClass } from '@/lib/custom-schedule'
 import { isInactive, isOtherLabGroup, isSkippedCourse, teacherLabel, type RoutineDay } from '@/lib/routine-view'
 
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF]/60 dark:focus-visible:ring-[#0A84FF]/60'
@@ -22,11 +23,13 @@ type ClassScheduleProps = {
   examPause: boolean
   exams: Exam[]
   highlightedCourseCodes: string[]
-  visibleDayClasses: RoutineItem[]
+  visibleDayClasses: ScheduledClass[]
+  hiddenCourses: string[]
   skippedCourses: string[]
   skippedLabs: string[]
   labGroup: string
   ongoingClass: RoutineItem | undefined
+  onSelectClass: (item: ScheduledClass) => void
 }
 
 export const ClassSchedule = memo(function ClassSchedule({
@@ -42,13 +45,16 @@ export const ClassSchedule = memo(function ClassSchedule({
   exams,
   highlightedCourseCodes,
   visibleDayClasses,
+  hiddenCourses,
   skippedCourses,
   skippedLabs,
   labGroup,
   ongoingClass,
+  onSelectClass,
 }: ClassScheduleProps) {
   const classListRef = useRef<HTMLDivElement>(null)
   const touchStart = useRef<{ x: number; y: number } | null>(null)
+  const suppressTap = useRef(false)
 
   const finishSwipe = (event: TouchEvent<HTMLDivElement>) => {
     const start = touchStart.current
@@ -58,8 +64,16 @@ export const ClassSchedule = memo(function ClassSchedule({
     const dx = touch.clientX - start.x
     const dy = touch.clientY - start.y
     if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.25) return
+    // A swipe should change the day, never open the class sheet on release.
+    suppressTap.current = true
+    window.setTimeout(() => { suppressTap.current = false }, 400)
     const nextIndex = Math.min(DAYS.length - 1, Math.max(0, DAYS.indexOf(tabDay) + (dx < 0 ? 1 : -1)))
     if (nextIndex !== DAYS.indexOf(tabDay)) onSelectDay(DAYS[nextIndex])
+  }
+
+  const openClass = (item: ScheduledClass) => {
+    if (suppressTap.current) return
+    onSelectClass(item)
   }
 
   return (
@@ -160,6 +174,8 @@ export const ClassSchedule = memo(function ClassSchedule({
           const gapHours = Math.floor(gap / 60)
           const gapMins = gap % 60
           const inactive = isInactive(item, skippedCourses, skippedLabs, labGroup)
+          const notAttending = isHiddenRegular(item, hiddenCourses)
+          const dimmed = inactive || notAttending
           const ongoing = ongoingClass?.id === item.id
           const hasDueReminder = highlightedCourseCodes.includes(item.courseCode)
           const inactiveLabel = isSkippedCourse(item, skippedCourses)
@@ -179,10 +195,20 @@ export const ClassSchedule = memo(function ClassSchedule({
                   <Coffee className="size-4" aria-hidden="true" />
                 </div>
               )}
-              <article className={`panel flex items-stretch gap-3.5 rounded-2xl p-4 transition-colors sm:gap-5 ${
+              <article
+                role="button"
+                tabIndex={0}
+                aria-label={`${item.courseCode}, ${item.day}, ${item.startTime} to ${item.endTime}. Open class actions.`}
+                onClick={() => openClass(item)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return
+                  event.preventDefault()
+                  openClass(item)
+                }}
+                className={`panel ios-pressable flex cursor-pointer items-stretch gap-3.5 rounded-2xl p-4 transition-colors sm:gap-5 ${FOCUS_RING} ${
                 hasDueReminder ? 'ring-2 ring-inset ring-[#FFCC00]/80 dark:ring-[#FFD60A]/80' : ''
               } ${
-                ongoing ? 'ios-now' : inactive ? 'panel-dim opacity-50 grayscale' : 'panel-hover'
+                ongoing ? 'ios-now' : dimmed ? 'panel-dim opacity-50 grayscale' : 'panel-hover'
               }`}>
                 <div className="flex w-[84px] shrink-0 flex-col justify-center border-r border-slate-200 pr-3 dark:border-white/10 sm:w-[96px] sm:pr-4">
                   <span className="whitespace-nowrap text-[12px] font-semibold tabular-nums sm:text-[14px]">{item.startTime}</span>
@@ -194,18 +220,23 @@ export const ClassSchedule = memo(function ClassSchedule({
                     <h3 className={`text-[16px] font-semibold ${inactive ? 'line-through' : ''}`}>{item.courseCode}</h3>
                     {ongoing && <span className="rounded-full bg-[#007AFF]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#007AFF] dark:bg-[#0A84FF]/15 dark:text-[#0A84FF]">Now</span>}
                     <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                      inactive
+                      dimmed
                         ? 'bg-black/5 text-slate-400 dark:bg-white/10 dark:text-slate-500'
                         : item.isRetake
                           ? 'bg-amber-400/25 text-amber-700 dark:bg-amber-300/15 dark:text-amber-300'
                           : 'bg-black/5 text-slate-500 dark:bg-white/10 dark:text-slate-400'
-                    }`}>{inactive ? inactiveLabel : item.isRetake ? 'Retake' : `Section ${item.section}`}</span>
+                    }`}>{inactive ? inactiveLabel : notAttending ? 'Not attending' : item.isRetake ? 'Retake' : `Section ${item.section}`}</span>
                     {item.subSection && <span className="rounded-full bg-black/5 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-white/10 dark:text-slate-400">{item.subSection}</span>}
+                    {item.movedFromDay && (
+                      <span className="rounded-full bg-amber-400/25 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-300/15 dark:text-amber-300">
+                        Moved from {shortDayFromFull(item.movedFromDay) ?? item.movedFromDay} {item.movedFromTime}
+                      </span>
+                    )}
                   </div>
                   <p className={`mt-1 text-[14px] ${inactive ? 'line-through text-slate-400' : 'text-slate-500 dark:text-slate-400'}`}>{item.courseTitle}</p>
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-slate-400 dark:text-slate-500">
-                    <span className="inline-flex items-center gap-1.5"><MapPin className="size-3.5" /> {item.room}</span>
-                    <span className="inline-flex items-center gap-1.5" title={TEACHERS[item.teacher] ? item.teacher : undefined}><Users className="size-3.5" /> {teacherLabel(item.teacher)}</span>
+                    {item.room && <span className="inline-flex items-center gap-1.5"><MapPin className="size-3.5" /> {item.room}</span>}
+                    {item.teacher && <span className="inline-flex items-center gap-1.5" title={TEACHERS[item.teacher] ? item.teacher : undefined}><Users className="size-3.5" /> {teacherLabel(item.teacher)}</span>}
                   </div>
                 </div>
               </article>

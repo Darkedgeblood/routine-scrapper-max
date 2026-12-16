@@ -106,7 +106,32 @@ create policy "personal routine: owner read only" on public.personal_routines
   for select to authenticated
   using (owner_email = lower((select auth.jwt()) ->> 'email'));
 
--- 5) Profile pictures: public-read bucket, each user may only write inside their own folder
+-- 5) Per-account schedule customisation (retakes, one-date moves, hidden classes).
+--    Private to its owner through RLS; written directly by the signed-in client.
+create table if not exists public.custom_schedules (
+  user_id uuid primary key default auth.uid() references auth.users (id) on delete cascade,
+  retakes jsonb not null default '[]'::jsonb check (jsonb_typeof(retakes) = 'array'),
+  moves jsonb not null default '[]'::jsonb check (jsonb_typeof(moves) = 'array'),
+  hidden_courses text[] not null default '{}',
+  updated_at timestamptz not null default now(),
+  constraint custom_schedules_payload_size check (
+    char_length(retakes::text) <= 20000
+    and char_length(moves::text) <= 20000
+    and cardinality(hidden_courses) <= 30
+  )
+);
+
+alter table public.custom_schedules enable row level security;
+revoke all on table public.custom_schedules from anon;
+grant select, insert, update, delete on table public.custom_schedules to authenticated;
+
+drop policy if exists "custom schedules: own row" on public.custom_schedules;
+create policy "custom schedules: own row" on public.custom_schedules
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+-- 6) Profile pictures: public-read bucket, each user may only write inside their own folder
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('avatars', 'avatars', true, 524288, array['image/jpeg', 'image/png', 'image/webp'])
 on conflict (id) do update

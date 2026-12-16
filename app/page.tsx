@@ -13,6 +13,7 @@ import { parseDateKey, toDateKey, useReminders } from '@/lib/reminders'
 import { AccountSheet } from '@/components/account-sheet'
 import { ReminderSheet, type CourseOption } from '@/components/reminder-sheet'
 import { FeatureCenterSheet } from '@/components/feature-center-sheet'
+import { ClassActionsSheet } from '@/components/class-actions-sheet'
 import { DashboardHeader } from '@/components/dashboard-header'
 import { DashboardOverview } from '@/components/dashboard-overview'
 import { FinalExamSchedule } from '@/components/final-exam-schedule'
@@ -35,6 +36,17 @@ import {
   isBatch69MidtermPeriod,
 } from '@/lib/exam-routine'
 import { usePersonalRoutine } from '@/hooks/use-personal-routine'
+import { useCustomSchedule } from '@/hooks/use-custom-schedule'
+import {
+  buildDayClasses,
+  findMoveForClass,
+  getMoveScheduleEffects,
+  isHiddenRegular,
+  RETAKES_ID_PREFIX,
+  toRetakeItem,
+  type MoveDraft,
+  type ScheduledClass,
+} from '@/lib/custom-schedule'
 import { formatCountdown, getToday, getWeekDates, isInactive, type RoutineDay } from '@/lib/routine-view'
 
 // iOS system blue — used only for functional accents (selection, live status).
@@ -87,6 +99,24 @@ export default function Page() {
     status: personalRoutineStatus,
     retry: retryPersonalRoutine,
   } = usePersonalRoutine(auth.userId)
+  const custom = useCustomSchedule(auth.userId)
+  const [actionsItem, setActionsItem] = useState<ScheduledClass | null>(null)
+
+  const customRetakeItems = useMemo(() => custom.retakes.map(toRetakeItem), [custom.retakes])
+  const allClasses = useMemo(
+    () => [...ROUTINE_DATA, ...personalClasses, ...customRetakeItems],
+    [personalClasses, customRetakeItems]
+  )
+  const sectionClasses = useMemo(
+    () => allClasses.filter((item) => item.section === selectedSection || item.isRetake),
+    [allClasses, selectedSection]
+  )
+  // Hidden ("not attending") regular classes stay on the timetable, dimmed, but
+  // are left out of alerts, totals and the calendar export.
+  const selectedSectionClasses = useMemo(
+    () => sectionClasses.filter((item) => !isHiddenRegular(item, custom.hiddenCourses)),
+    [sectionClasses, custom.hiddenCourses]
+  )
 
   // Splash Screen State
   const [showSplash, setShowSplash] = useState(true)
@@ -188,11 +218,6 @@ export default function Page() {
       .map((item) => item.subSection!.slice(-1))
   )].sort(), [selectedSection])
 
-  const selectedSectionClasses = useMemo(
-    () => ROUTINE_DATA.filter((item) => item.section === selectedSection),
-    [selectedSection]
-  )
-
   const enableNotifications = useCallback(async () => {
     setNotificationError(null)
     setNotificationStatus(null)
@@ -243,26 +268,6 @@ export default function Page() {
   const closeReminders = useCallback(() => setSheetOpen(false), [])
   const closeAccount = useCallback(() => setAccountOpen(false), [])
 
-  useEffect(() => {
-    if (!isMounted) return
-    let cancelled = false
-    void syncScheduledNotifications({
-      enabled: notificationsEnabled,
-      classes: selectedSectionClasses,
-      reminders: reminders.filter((item) => !item.done),
-      leadMinutes: notificationLead,
-      holidayDates: BANGLADESH_NATIONAL_HOLIDAYS.map((holiday) => holiday.date),
-      pausedClassDates: getBatch69PausedClassDates(selectedSection),
-    }).then((count) => {
-      if (!cancelled && notificationsEnabled) {
-        setNotificationStatus(count > 0 ? `${count} upcoming alerts scheduled on this device.` : 'No upcoming alerts need scheduling yet.')
-      }
-    }).catch(() => {
-      if (!cancelled) setNotificationError('Could not schedule alerts. Check phone notification settings and try again.')
-    })
-    return () => { cancelled = true }
-  }, [isMounted, notificationsEnabled, selectedSectionClasses, reminders, notificationLead])
-
   useEffect(() => () => { void clearScheduledNotifications() }, [])
 
   useEffect(() => monitorAppUpdates(setAppUpdate), [])
@@ -271,6 +276,19 @@ export default function Page() {
   const weekDates = useMemo(
     () => weekAnchorKey ? getWeekDates(parseDateKey(weekAnchorKey)) : null,
     [weekAnchorKey]
+  )
+  const weekDateKeys = useMemo(
+    () => weekDates ? weekDates.map((date) => toDateKey(date)) : [],
+    [weekDates]
+  )
+  const weekDateOptions = useMemo(
+    () => weekDates
+      ? weekDates.map((date, index) => ({
+          key: toDateKey(date),
+          label: `${DAYS[index]} ${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`,
+        }))
+      : [],
+    [weekDates]
   )
   const selectedDate = weekDates ? weekDates[DAYS.indexOf(selectedDay)] : null
   const selectedHoliday = getBangladeshNationalHoliday(selectedDate)
@@ -287,19 +305,44 @@ export default function Page() {
   const todayDay = isMounted && now !== null ? getToday(now) : null
 
   const dayClasses = useMemo(
-    () =>
-      [...ROUTINE_DATA, ...personalClasses]
-        .filter((item) => item.day === FULL_DAYS[selectedDay] && (item.section === selectedSection || item.isRetake))
-        .sort((a, b) => a.startMinutes - b.startMinutes),
-    [selectedDay, selectedSection, personalClasses]
+    () => selectedDateKey
+      ? buildDayClasses(sectionClasses, selectedDateKey, weekDateKeys, custom.moves)
+      : [],
+    [selectedDateKey, sectionClasses, weekDateKeys, custom.moves]
   )
   const visibleDayClasses = useMemo(
     () => selectedHoliday ? [] : filterExamPeriodClasses(dayClasses, selectedDateKey, selectedSection),
     [selectedHoliday, dayClasses, selectedDateKey, selectedSection]
   )
+  const moveEffects = useMemo(
+    () => getMoveScheduleEffects(selectedSectionClasses, custom.moves, weekDateKeys),
+    [selectedSectionClasses, custom.moves, weekDateKeys]
+  )
+
+  useEffect(() => {
+    if (!isMounted) return
+    let cancelled = false
+    void syncScheduledNotifications({
+      enabled: notificationsEnabled,
+      classes: selectedSectionClasses,
+      reminders: reminders.filter((item) => !item.done),
+      leadMinutes: notificationLead,
+      holidayDates: BANGLADESH_NATIONAL_HOLIDAYS.map((holiday) => holiday.date),
+      pausedClassDates: getBatch69PausedClassDates(selectedSection),
+      suppressedOccurrences: moveEffects.suppressed,
+      oneOffClassAlerts: moveEffects.oneOff,
+    }).then((count) => {
+      if (!cancelled && notificationsEnabled) {
+        setNotificationStatus(count > 0 ? `${count} upcoming alerts scheduled on this device.` : 'No upcoming alerts need scheduling yet.')
+      }
+    }).catch(() => {
+      if (!cancelled) setNotificationError('Could not schedule alerts. Check phone notification settings and try again.')
+    })
+    return () => { cancelled = true }
+  }, [isMounted, notificationsEnabled, selectedSectionClasses, selectedSection, reminders, notificationLead, moveEffects])
+
   // How many active classes each day of the week has (shown under each day tab).
   const weekCounts = useMemo(() => {
-    const source = [...ROUTINE_DATA, ...personalClasses]
     const counts = {} as Record<(typeof DAYS)[number], number>
     for (const day of DAYS) {
       const date = weekDates?.[DAYS.indexOf(day)]
@@ -310,28 +353,27 @@ export default function Page() {
       const dateKey = date ? toDateKey(date) : null
       const midtermPause = isBatch69MidtermPeriod(dateKey, selectedSection)
       const examPause = midtermPause || isBatch69FinalExamDay(dateKey, selectedSection)
-      counts[day] = source.filter(
+      const classes = dateKey ? buildDayClasses(sectionClasses, dateKey, weekDateKeys, custom.moves) : []
+      counts[day] = classes.filter(
         (item) =>
-          item.day === FULL_DAYS[day] &&
-          (item.section === selectedSection || item.isRetake) &&
           !examPause &&
+          !isHiddenRegular(item, custom.hiddenCourses) &&
           !isInactive(item, skippedCourses, skippedLabs, labGroup)
       ).length
     }
     return counts
-  }, [selectedSection, personalClasses, skippedCourses, skippedLabs, labGroup, weekDates])
+  }, [selectedSection, sectionClasses, custom.moves, custom.hiddenCourses, skippedCourses, skippedLabs, labGroup, weekDates, weekDateKeys])
 
   // Courses offered in the reminder form: this section's classes plus retakes (and personal sessions).
   const courseOptions = useMemo<CourseOption[]>(() => {
-    const source = [...ROUTINE_DATA, ...personalClasses]
     const seen = new Map<string, string>()
-    for (const item of source) {
-      if ((item.section === selectedSection || item.isRetake) && !seen.has(item.courseCode)) {
+    for (const item of sectionClasses) {
+      if (!seen.has(item.courseCode)) {
         seen.set(item.courseCode, item.courseTitle.replace(/ Lab$/, ''))
       }
     }
     return [...seen].map(([code, title]) => ({ code, title })).sort((a, b) => a.code.localeCompare(b.code))
-  }, [selectedSection, personalClasses])
+  }, [sectionClasses])
 
   // Pending reminders grouped by calendar date for the day bar and matching class cards.
   const pendingByDate = useMemo(() => {
@@ -355,8 +397,10 @@ export default function Page() {
   )
 
   const activeClasses = useMemo(
-    () => visibleDayClasses.filter((item) => !isInactive(item, skippedCourses, skippedLabs, labGroup)),
-    [visibleDayClasses, skippedCourses, skippedLabs, labGroup]
+    () => visibleDayClasses.filter(
+      (item) => !isHiddenRegular(item, custom.hiddenCourses) && !isInactive(item, skippedCourses, skippedLabs, labGroup)
+    ),
+    [visibleDayClasses, skippedCourses, skippedLabs, labGroup, custom.hiddenCourses]
   )
   const totalDurationMinutes = useMemo(
     () => activeClasses.reduce((total, item) => total + item.endMinutes - item.startMinutes, 0),
@@ -437,6 +481,29 @@ export default function Page() {
     ? { dot: 'bg-slate-400', label: 'No more classes today', pulse: false }
     : { dot: 'bg-slate-400', label: 'No classes today', pulse: false }
 
+  const actionsRetake = useMemo(
+    () => actionsItem
+      ? custom.retakes.find((retake) => `${RETAKES_ID_PREFIX}${retake.id}` === actionsItem.id) ?? null
+      : null,
+    [actionsItem, custom.retakes]
+  )
+  const actionsMove = useMemo(
+    () => actionsItem ? findMoveForClass(custom.moves, actionsItem.id) ?? null : null,
+    [actionsItem, custom.moves]
+  )
+  const saveClassMove = useCallback(async (item: ScheduledClass, draft: MoveDraft) => {
+    const saved = await custom.saveMove(item, draft)
+    if (saved && weekDates) {
+      const targetIndex = weekDates.findIndex((date) => toDateKey(date) === draft.date)
+      if (targetIndex >= 0) selectDay(DAYS[targetIndex])
+    }
+    return saved
+  }, [custom.saveMove, weekDates, selectDay])
+  const openAccountFromFeatures = useCallback(() => {
+    setFeaturesOpen(false)
+    openAccount('Sign in with your university email to save retakes and one-date class moves to your account.')
+  }, [openAccount])
+
   return (
     <>
       {showSplash && <AppSplash fading={isSplashFading} />}
@@ -500,10 +567,12 @@ export default function Page() {
             exams={selectedExams}
             highlightedCourseCodes={highlightedCourseCodes}
             visibleDayClasses={visibleDayClasses}
+            hiddenCourses={custom.hiddenCourses}
             skippedCourses={skippedCourses}
             skippedLabs={skippedLabs}
             labGroup={labGroup}
             ongoingClass={ongoingClass}
+            onSelectClass={setActionsItem}
           />
 
           <DashboardFooter dot={liveStatus.dot} pulse={liveStatus.pulse} label={liveStatus.label} />
@@ -540,7 +609,7 @@ export default function Page() {
           onLabGroupChange={chooseLabGroup}
           scheduleNotice={scheduleNotice}
           onDismissScheduleNotice={dismissNotice}
-          classes={selectedSectionClasses}
+          classes={sectionClasses}
           notificationsEnabled={notificationsEnabled}
           notificationLead={notificationLead}
           onEnableNotifications={enableNotifications}
@@ -550,6 +619,41 @@ export default function Page() {
           notificationError={notificationError}
           notificationStatus={notificationStatus}
           onExportCalendar={exportCalendar}
+          signedIn={!!auth.user}
+          onOpenAccount={openAccountFromFeatures}
+          retakes={custom.retakes}
+          moves={custom.moves}
+          hiddenCourses={custom.hiddenCourses}
+          customBusy={custom.busy}
+          customError={custom.error}
+          onClearCustomError={custom.clearError}
+          onAddRetake={custom.addRetake}
+          onUpdateRetake={custom.updateRetake}
+          onRemoveRetake={custom.removeRetake}
+          onRemoveMove={custom.removeMove}
+          onToggleHidden={custom.toggleHiddenCourse}
+        />
+
+        <ClassActionsSheet
+          open={!!actionsItem}
+          onClose={() => setActionsItem(null)}
+          item={actionsItem}
+          retake={actionsRetake}
+          move={actionsMove}
+          selectedDateKey={selectedDateKey}
+          weekDates={weekDateOptions}
+          signedIn={!!auth.user}
+          hidden={actionsItem ? !actionsItem.isRetake && custom.hiddenCourses.includes(actionsItem.courseCode) : false}
+          busy={custom.busy}
+          error={custom.error}
+          onClearError={custom.clearError}
+          onOpenAccount={() => openAccount('Sign in with your university email to save retakes and one-date class moves to your account.')}
+          onSaveMove={saveClassMove}
+          onUndoMove={custom.removeMove}
+          onToggleHidden={custom.toggleHiddenCourse}
+          onAddRetake={custom.addRetake}
+          onUpdateRetake={custom.updateRetake}
+          onRemoveRetake={custom.removeRetake}
         />
 
         <ReminderSheet

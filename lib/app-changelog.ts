@@ -3,14 +3,15 @@
  * per device so the notice appears once for each changelog revision.
  */
 export const APP_CHANGELOG = {
-  id: 'web-2026-12-13-glass-rim-edges',
-  date: 'December 13, 2026',
+  id: 'web-2026-12-16-my-retakes-and-moves',
+  date: 'December 16, 2026',
   items: [
-    'The day highlight is back in its full-slot form, now with a jelly wobble when it moves.',
-    'Its leading edge snaps while the trailing edge stretches behind and gently settles, so the highlight squashes as it travels.',
-    'Dragging across the week still follows your finger, and taps still work without a rigid ripple.',
-    'Panels now use tapered glass rims instead of flat hairline borders, so their edges stay smooth on high-density screens.',
-    'The bar uses a translucent tint instead of a system blur, so it stays smooth on Android 11 and older WebViews.',
+    'Add your own retake class — code, title, day, time, teacher and room — from Settings or by tapping any class.',
+    'Retakes show the amber Retake badge alongside your regular routine, even while browsing another section.',
+    'Tap a class to move it to another day or time for one date only; the card shows a “Moved from” badge and your weekly routine stays as it was.',
+    'Mark a regular section class as “Not attending” to dim it when you sit a retake instead — or undo it any time.',
+    'Retakes are included in the day tabs, next-class details, notifications and the .ics export.',
+    'Retakes and one-date moves are saved to your signed-in account and stay private to you.',
   ],
 } as const
 

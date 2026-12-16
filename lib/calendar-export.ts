@@ -90,7 +90,7 @@ export function createRoutineCalendarText(
     }
     const description = [
       item.courseTitle,
-      `Section ${item.section}`,
+      item.isRetake ? 'Retake' : item.section ? `Section ${item.section}` : null,
       item.subSection,
       item.teacher ? `Teacher: ${item.teacher}` : null,
     ].filter(Boolean).join(' · ')
