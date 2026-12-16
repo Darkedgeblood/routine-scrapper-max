@@ -319,7 +319,7 @@
   --nav-rim: linear-gradient(170deg, rgba(255, 255, 255, 0.98), rgba(60, 60, 67, 0.1) 42%, rgba(60, 60, 67, 0.07) 66%, rgba(60, 60, 67, 0.16));
   background: var(--nav-fill) padding-box, var(--nav-rim) border-box;
   border: 1px solid rgba(15, 23, 42, 0.02);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
   touch-action: pan-y;
   -webkit-user-select: none;
   user-select: none;
@@ -332,7 +332,7 @@
   --nav-fill: linear-gradient(180deg, rgba(29, 29, 31, 0.95), rgba(27, 27, 29, 0.93));
   --nav-rim: linear-gradient(170deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.06) 40%, rgba(255, 255, 255, 0.03) 64%, rgba(255, 255, 255, 0.14));
   border-color: rgba(255, 255, 255, 0.02);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
 }
 .liquid-nav[data-dragging='true'] {
   cursor: grabbing;

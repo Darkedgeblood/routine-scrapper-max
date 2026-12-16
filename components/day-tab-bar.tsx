@@ -212,10 +212,10 @@ export const DayTabBar = memo(function DayTabBar({ tabDay, onSelectDay, weekDate
 
   return (
     <nav aria-label="Select a day" className="fixed inset-x-0 bottom-0 z-40">
-      <div className="mx-auto max-w-3xl px-4 pb-[calc(12px+env(safe-area-inset-bottom))]">
+      <div className="mx-auto max-w-3xl px-5 pb-[calc(10px+env(safe-area-inset-bottom))]">
         <div
           ref={barRef}
-          className={`liquid-nav relative flex select-none rounded-3xl px-2 py-2 ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+          className={`liquid-nav relative flex select-none items-center rounded-full ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
           style={{ touchAction: 'pan-y' }}
           data-dragging={dragging ? 'true' : undefined}
           onPointerDown={handlePointerDown}
@@ -233,7 +233,7 @@ export const DayTabBar = memo(function DayTabBar({ tabDay, onSelectDay, weekDate
             ref={highlightRef}
             aria-hidden="true"
             data-liquid-highlight="true"
-            className="liquid-highlight pointer-events-none absolute bottom-2 left-0 top-2 rounded-2xl bg-black/5 dark:bg-white/10"
+            className="liquid-highlight pointer-events-none absolute inset-y-0 left-0 rounded-full bg-black/5 dark:bg-white/10"
           />
           {DAYS.map((day, index) => {
             const isToday = day === todayDay
@@ -251,11 +251,12 @@ export const DayTabBar = memo(function DayTabBar({ tabDay, onSelectDay, weekDate
                   return
                 }
                 onSelectDay(day)
-              }} aria-label={`${day}${weekDates ? ` ${weekDates[index].getDate()}` : ''}${hasDueReminder ? ', reminder due' : ''}`} aria-current={isToday ? 'date' : undefined} aria-pressed={active} className="liquid-nav-item relative z-10 flex min-h-11 flex-1 flex-col items-center gap-0.5 rounded-2xl py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF]/60 dark:focus-visible:ring-[#0A84FF]/60">
-                <span className={`text-[10px] font-semibold uppercase tracking-wide transition-colors duration-200 ${visualActive ? IOS_BLUE : 'text-slate-400 dark:text-slate-500'}`}>{day}</span>
-                <span className={`tabular-nums transition-colors duration-200 ${isToday ? 'text-[14px] font-extrabold' : 'text-[14px] font-bold'} ${dateColor}`}>{weekDates ? weekDates[index].getDate() : '·'}</span>
-                <span className="text-[9px] font-medium tabular-nums text-slate-400 dark:text-slate-500">{count > 0 ? `${count} class${count === 1 ? '' : 'es'}` : ' '}</span>
-                {isToday && <span aria-label="Today" className={`mt-0.5 size-1 rounded-full ${IOS_BLUE}`} />}
+              }} aria-label={`${day}${weekDates ? ` ${weekDates[index].getDate()}` : ''}${count > 0 ? `, ${count} class${count === 1 ? '' : 'es'}` : ''}${hasDueReminder ? ', reminder due' : ''}`} aria-current={isToday ? 'date' : undefined} aria-pressed={active} className="liquid-nav-item relative z-10 flex h-11 min-w-0 flex-1 flex-row items-center justify-center gap-1 rounded-full px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF]/60 dark:focus-visible:ring-[#0A84FF]/60">
+                <span className={`flex items-center gap-0.5 text-[10px] font-semibold uppercase leading-none tracking-[0.04em] transition-colors duration-200 ${visualActive ? IOS_BLUE : 'text-slate-400 dark:text-slate-500'}`}>
+                  {day}
+                  {isToday && <span aria-label="Today" className={`size-1 rounded-full ${IOS_BLUE}`} />}
+                </span>
+                <span className={`text-[14px] font-bold leading-none tabular-nums transition-colors duration-200 ${isToday ? 'font-extrabold' : ''} ${dateColor}`}>{weekDates ? weekDates[index].getDate() : '·'}</span>
               </button>
             )
           })}
