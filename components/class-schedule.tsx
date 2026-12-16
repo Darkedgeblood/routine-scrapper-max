@@ -6,6 +6,7 @@ import { ArrowDown, CalendarDays, Coffee, MapPin, Users } from 'lucide-react'
 import { DAYS, FULL_DAYS, TEACHERS, type RoutineItem } from '@/lib/routine-data'
 import type { BangladeshNationalHoliday } from '@/lib/bangladesh-holidays'
 import type { Exam } from '@/lib/exam-routine'
+import { ROUTINE_END_LABEL } from '@/lib/routine-validity'
 import { isHiddenRegular, shortDayFromFull, type ScheduledClass } from '@/lib/custom-schedule'
 import { isInactive, isOtherLabGroup, isSkippedCourse, teacherLabel, type RoutineDay } from '@/lib/routine-view'
 
@@ -18,6 +19,7 @@ type ClassScheduleProps = {
   selectedSection: string
   isNextWeek: boolean
   sectionHasData: boolean
+  routineEnded: boolean
   personal: boolean
   selectedHoliday: BangladeshNationalHoliday | null
   examPause: boolean
@@ -39,6 +41,7 @@ export const ClassSchedule = memo(function ClassSchedule({
   selectedSection,
   isNextWeek,
   sectionHasData,
+  routineEnded,
   personal,
   selectedHoliday,
   examPause,
@@ -74,6 +77,25 @@ export const ClassSchedule = memo(function ClassSchedule({
   const openClass = (item: ScheduledClass) => {
     if (suppressTap.current) return
     onSelectClass(item)
+  }
+
+  if (routineEnded) {
+    return (
+      <section className="mt-7" aria-label="Semester complete">
+        <article className="panel flex items-start gap-3 rounded-2xl p-4 sm:p-5">
+          <CalendarDays className="mt-0.5 size-6 shrink-0 text-[#007AFF] dark:text-[#0A84FF]" />
+          <div className="min-w-0">
+            <h3 className="text-[16px] font-semibold">Fall 2026 semester complete</h3>
+            <p className="mt-1 text-[13px] text-slate-500 dark:text-slate-400">
+              The published routine ended on {ROUTINE_END_LABEL}. Dates and classes stay hidden until the next routine is published.
+            </p>
+            <p className="mt-2 text-[12px] text-slate-400 dark:text-slate-500">
+              Your saved retakes and one-date moves remain in Settings and will return with the next routine.
+            </p>
+          </div>
+        </article>
+      </section>
+    )
   }
 
   return (
@@ -244,7 +266,6 @@ export const ClassSchedule = memo(function ClassSchedule({
           )
         })}
       </div>
-
     </section>
   )
 })

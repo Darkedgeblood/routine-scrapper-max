@@ -37,6 +37,7 @@ import {
 } from '@/lib/exam-routine'
 import { usePersonalRoutine } from '@/hooks/use-personal-routine'
 import { useCustomSchedule } from '@/hooks/use-custom-schedule'
+import { ROUTINE_END_DATE, ROUTINE_END_LABEL, hasRoutineEnded } from '@/lib/routine-validity'
 import {
   buildDayClasses,
   findMoveForClass,
@@ -102,10 +103,15 @@ export default function Page() {
   const custom = useCustomSchedule(auth.userId)
   const [actionsItem, setActionsItem] = useState<ScheduledClass | null>(null)
 
+  const clockDateKey = now ? toDateKey(now) : null
+  // After the last final exam the semester routine is finished: show nothing
+  // until a new routine is published. Saved account data is kept, just hidden.
+  const routineEnded = hasRoutineEnded(clockDateKey)
+
   const customRetakeItems = useMemo(() => custom.retakes.map(toRetakeItem), [custom.retakes])
   const allClasses = useMemo(
-    () => [...ROUTINE_DATA, ...personalClasses, ...customRetakeItems],
-    [personalClasses, customRetakeItems]
+    () => routineEnded ? [] : [...ROUTINE_DATA, ...personalClasses, ...customRetakeItems],
+    [routineEnded, personalClasses, customRetakeItems]
   )
   const sectionClasses = useMemo(
     () => allClasses.filter((item) => item.section === selectedSection || item.isRetake),
@@ -147,7 +153,7 @@ export default function Page() {
     setNotificationsEnabled(window.localStorage.getItem('routine-notifications-enabled') === '1')
     const savedLead = Number(window.localStorage.getItem('routine-notification-lead'))
     if ([5, 10, 15, 30].includes(savedLead)) setNotificationLead(savedLead)
-    setScheduleNotice(checkForScheduleChanges(ROUTINE_DATA))
+    setScheduleNotice(hasRoutineEnded(toDateKey(new Date())) ? null : checkForScheduleChanges(ROUTINE_DATA))
     setNow(new Date())
     setIsMounted(true)
 
@@ -292,7 +298,6 @@ export default function Page() {
   )
   const selectedDate = weekDates ? weekDates[DAYS.indexOf(selectedDay)] : null
   const selectedHoliday = getBangladeshNationalHoliday(selectedDate)
-  const clockDateKey = now ? toDateKey(now) : null
   const selectedDateKey = selectedDate ? toDateKey(selectedDate) : null
   const midtermPeriod = isBatch69MidtermPeriod(selectedDateKey, selectedSection)
   const finalExamDay = isBatch69FinalExamDay(selectedDateKey, selectedSection)
@@ -331,6 +336,7 @@ export default function Page() {
       pausedClassDates: getBatch69PausedClassDates(selectedSection),
       suppressedOccurrences: moveEffects.suppressed,
       oneOffClassAlerts: moveEffects.oneOff,
+      endDateKey: ROUTINE_END_DATE,
     }).then((count) => {
       if (!cancelled && notificationsEnabled) {
         setNotificationStatus(count > 0 ? `${count} upcoming alerts scheduled on this device.` : 'No upcoming alerts need scheduling yet.')
@@ -383,15 +389,16 @@ export default function Page() {
   }, [pending])
 
   const sectionHasData = useMemo(
-    () => ROUTINE_DATA.some((item) => item.section === selectedSection),
-    [selectedSection]
+    () => !routineEnded && ROUTINE_DATA.some((item) => item.section === selectedSection),
+    [routineEnded, selectedSection]
   )
   const exportCalendar = useCallback(
     (weeks: number) => downloadRoutineCalendar(
       selectedSectionClasses,
       selectedSection,
       weeks,
-      getBatch69PausedClassDates(selectedSection)
+      getBatch69PausedClassDates(selectedSection),
+      ROUTINE_END_DATE
     ),
     [selectedSectionClasses, selectedSection]
   )
@@ -431,7 +438,9 @@ export default function Page() {
     ? activeClasses.find((item) => item.startMinutes > currentMinutes)
     : activeClasses[0]
   const examLabel = selectedExams[0]?.kind === 'final' ? 'Final exam' : 'Midterm exam'
-  const upNextLabel = selectedHoliday
+  const upNextLabel = routineEnded
+    ? 'Semester complete'
+    : selectedHoliday
     ? 'National holiday'
     : selectedExams.length > 0
       ? examLabel
@@ -442,7 +451,9 @@ export default function Page() {
           : isViewingToday ? 'Next up' : 'First class'
   const upNextEmpty = isViewingToday && activeClasses.length > 0 ? 'No more classes' : 'No classes'
 
-  const upNextDetail = selectedHoliday
+  const upNextDetail = routineEnded
+    ? `Fall 2026 routine ended ${ROUTINE_END_LABEL}`
+    : selectedHoliday
     ? `${selectedHoliday.name} Holiday`
     : selectedExams[0]
     ? `${selectedExams[0].courseCode} · ${selectedExams[0].startTime} - ${selectedExams[0].endTime}`
@@ -454,7 +465,9 @@ export default function Page() {
     ? `${upcomingClass.courseCode} · ${upcomingClass.startTime} - ${upcomingClass.endTime}`
     : upNextEmpty
   // A secondary line under "next up": live status when viewing today.
-  const upNextSub = selectedExams[0]
+  const upNextSub = routineEnded
+    ? 'The next routine will appear here once it is published.'
+    : selectedExams[0]
     ? selectedExams[0].courseTitle
     : isViewingToday && now !== null
       ? ongoingClass
@@ -467,6 +480,8 @@ export default function Page() {
   // Live status shown in the footer dot.
   const liveStatus = !isMounted || now === null
     ? { dot: 'bg-slate-400', label: 'Live schedule', pulse: false }
+    : routineEnded
+    ? { dot: 'bg-slate-400', label: 'Routine ended · waiting for the next one', pulse: false }
     : !isViewingToday
     ? { dot: 'bg-slate-400', label: `Viewing ${FULL_DAYS[selectedDay]}`, pulse: false }
     : selectedHoliday
@@ -561,6 +576,7 @@ export default function Page() {
             selectedSection={selectedSection}
             isNextWeek={isNextWeek}
             sectionHasData={sectionHasData}
+            routineEnded={routineEnded}
             personal={personal}
             selectedHoliday={selectedHoliday}
             examPause={examPause}
@@ -578,14 +594,16 @@ export default function Page() {
           <DashboardFooter dot={liveStatus.dot} pulse={liveStatus.pulse} label={liveStatus.label} />
         </div>
 
-        <DayTabBar
-          tabDay={tabDay}
-          onSelectDay={selectDay}
-          weekDates={weekDates}
-          weekCounts={weekCounts}
-          pendingByDate={pendingByDate}
-          todayDay={todayDay}
-        />
+        {!routineEnded && (
+          <DayTabBar
+            tabDay={tabDay}
+            onSelectDay={selectDay}
+            weekDates={weekDates}
+            weekCounts={weekCounts}
+            pendingByDate={pendingByDate}
+            todayDay={todayDay}
+          />
+        )}
 
         <ChangelogPopup enabled={isMounted && !showSplash} />
 
@@ -607,6 +625,7 @@ export default function Page() {
           labGroup={labGroup}
           labGroups={labGroups}
           onLabGroupChange={chooseLabGroup}
+          routineEnded={routineEnded}
           scheduleNotice={scheduleNotice}
           onDismissScheduleNotice={dismissNotice}
           classes={sectionClasses}

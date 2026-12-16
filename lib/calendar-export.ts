@@ -63,7 +63,8 @@ export function createRoutineCalendarText(
   section: string,
   weeks: number,
   excludedClassDates: readonly string[] = [],
-  now = new Date()
+  now = new Date(),
+  endDateKey: string | null = null
 ) {
   const stamp = formatIcsUtc(now)
   const recurrenceWeeks = Math.max(1, Math.min(weeks, 24))
@@ -79,10 +80,22 @@ export function createRoutineCalendarText(
 
   for (const item of items) {
     const start = firstOccurrence(item, now)
+    if (endDateKey && localDateKey(start) > endDateKey) continue
+    // Keep the recurring event from spilling past the published routine end.
+    let occurrences = recurrenceWeeks
+    if (endDateKey) {
+      occurrences = 0
+      const cursor = new Date(start)
+      while (occurrences < recurrenceWeeks && localDateKey(cursor) <= endDateKey) {
+        occurrences++
+        cursor.setDate(cursor.getDate() + 7)
+      }
+      if (occurrences === 0) continue
+    }
     const end = new Date(start.getTime() + (item.endMinutes - item.startMinutes) * 60_000)
     const excludedOccurrences: string[] = []
     const occurrence = new Date(start)
-    for (let week = 0; week < recurrenceWeeks; week++) {
+    for (let week = 0; week < occurrences; week++) {
       if (excludedDates.has(localDateKey(occurrence))) {
         excludedOccurrences.push(`EXDATE:${formatIcsDate(occurrence)}`)
       }
@@ -100,7 +113,7 @@ export function createRoutineCalendarText(
       `DTSTAMP:${stamp}`,
       `DTSTART:${formatIcsDate(start)}`,
       `DTEND:${formatIcsDate(end)}`,
-      `RRULE:FREQ=WEEKLY;COUNT=${recurrenceWeeks}`,
+      `RRULE:FREQ=WEEKLY;COUNT=${occurrences}`,
       ...excludedOccurrences,
       `SUMMARY:${escapeIcs(`${item.courseCode} · ${item.courseTitle}`)}`,
       `DESCRIPTION:${escapeIcs(description)}`,
@@ -117,9 +130,10 @@ export function downloadRoutineCalendar(
   items: RoutineItem[],
   section: string,
   weeks: number,
-  excludedClassDates: readonly string[] = []
+  excludedClassDates: readonly string[] = [],
+  endDateKey: string | null = null
 ) {
-  const content = createRoutineCalendarText(items, section, weeks, excludedClassDates)
+  const content = createRoutineCalendarText(items, section, weeks, excludedClassDates, new Date(), endDateKey)
   const file = new Blob([content], { type: 'text/calendar;charset=utf-8' })
   const url = URL.createObjectURL(file)
   const link = document.createElement('a')

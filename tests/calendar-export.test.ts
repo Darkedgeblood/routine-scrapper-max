@@ -34,3 +34,32 @@ test('excludes midterm-break dates from weekly calendar class events', () => {
   assert.match(calendar, /EXDATE:20261104T083000/)
   assert.doesNotMatch(calendar, /EXDATE:20261111T083000/)
 })
+
+test('stops recurring exports at the published routine end date', () => {
+  const calendar = createRoutineCalendarText(
+    [wednesdayClass],
+    '69_P',
+    16,
+    [],
+    new Date(2026, 11, 16, 7, 0),
+    '2026-12-23'
+  )
+
+  assert.match(calendar, /DTSTART:20261216T083000/)
+  assert.match(calendar, /RRULE:FREQ=WEEKLY;COUNT=2/)
+  assert.doesNotMatch(calendar, /DTSTART:20261230/)
+})
+
+test('omits classes whose first occurrence is after the routine end', () => {
+  const calendar = createRoutineCalendarText(
+    [wednesdayClass],
+    '69_P',
+    16,
+    [],
+    new Date(2026, 11, 28, 9, 0),
+    '2026-12-23'
+  )
+
+  assert.match(calendar, /BEGIN:VCALENDAR/)
+  assert.doesNotMatch(calendar, /BEGIN:VEVENT/)
+})

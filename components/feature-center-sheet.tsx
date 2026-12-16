@@ -5,6 +5,7 @@ import { Bell, CalendarDays, ChevronDown, CircleAlert, MessageSquareWarning, Sha
 
 import type { ScheduleNotice } from '@/lib/schedule-changes'
 import type { RoutineItem } from '@/lib/routine-data'
+import { ROUTINE_END_LABEL } from '@/lib/routine-validity'
 import type { ClassMove, CustomRetake, RetakeDraft } from '@/lib/custom-schedule'
 import { CustomScheduleManager } from '@/components/custom-schedule-manager'
 import { useSheetMotion } from '@/components/sheet-motion'
@@ -19,6 +20,7 @@ export const FeatureCenterSheet = memo(function FeatureCenterSheet({
   labGroup,
   labGroups,
   onLabGroupChange,
+  routineEnded,
   scheduleNotice,
   onDismissScheduleNotice,
   classes,
@@ -51,6 +53,7 @@ export const FeatureCenterSheet = memo(function FeatureCenterSheet({
   labGroup: string
   labGroups: string[]
   onLabGroupChange: (value: string) => void
+  routineEnded: boolean
   scheduleNotice: ScheduleNotice | null
   onDismissScheduleNotice: () => void
   classes: RoutineItem[]
@@ -187,6 +190,7 @@ export const FeatureCenterSheet = memo(function FeatureCenterSheet({
             retakes={retakes}
             moves={moves}
             hiddenCourses={hiddenCourses}
+            routineEnded={routineEnded}
             busy={customBusy}
             error={customError}
             onClearError={onClearCustomError}
@@ -234,7 +238,11 @@ export const FeatureCenterSheet = memo(function FeatureCenterSheet({
               <CalendarDays className="mt-0.5 size-4 shrink-0 text-[#007AFF] dark:text-[#0A84FF]" />
               <div>
                 <h3 className="text-[14px] font-semibold">Export to your calendar</h3>
-                <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">Download a recurring calendar file for {section}.</p>
+                <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">
+                  {routineEnded
+                    ? `The Fall 2026 routine ended on ${ROUTINE_END_LABEL}; there is nothing to export until the next routine is published.`
+                    : `Download a recurring calendar file for ${section}.`}
+                </p>
               </div>
             </div>
             <div className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
@@ -247,7 +255,7 @@ export const FeatureCenterSheet = memo(function FeatureCenterSheet({
                 <span>Export calendar (.ics)</span>
               </button>
             </div>
-            <p className="mt-2 text-[11px] text-slate-400 dark:text-slate-500">Classes and retakes repeat weekly; holiday listings and one-date moves aren’t included. The scheduled Batch 69 midterm break is excluded.</p>
+            <p className="mt-2 text-[11px] text-slate-400 dark:text-slate-500">Classes and retakes repeat weekly until {ROUTINE_END_LABEL}; holiday listings and one-date moves aren’t included. The scheduled Batch 69 midterm break is excluded.</p>
           </section>
 
           <section className="settings-group mt-3 rounded-2xl p-3.5">

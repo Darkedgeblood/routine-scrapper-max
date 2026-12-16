@@ -5,6 +5,7 @@ import { CalendarClock, Eye, LogIn, Pencil, Plus, Repeat, Trash2 } from 'lucide-
 
 import { RetakeForm } from '@/components/retake-form'
 import type { RoutineItem } from '@/lib/routine-data'
+import { ROUTINE_END_LABEL } from '@/lib/routine-validity'
 import {
   shortDayFromFull,
   type ClassMove,
@@ -30,6 +31,7 @@ export function CustomScheduleManager({
   retakes,
   moves,
   hiddenCourses,
+  routineEnded,
   busy,
   error,
   onClearError,
@@ -45,6 +47,7 @@ export function CustomScheduleManager({
   retakes: CustomRetake[]
   moves: ClassMove[]
   hiddenCourses: string[]
+  routineEnded: boolean
   busy: boolean
   error: string | null
   onClearError: () => void
@@ -95,6 +98,12 @@ export function CustomScheduleManager({
           </p>
         </div>
       </div>
+
+      {routineEnded && (
+        <p className="mt-3 rounded-xl bg-amber-400/15 px-3 py-2 text-[12px] text-amber-800 dark:bg-amber-300/10 dark:text-amber-200">
+          The published routine ended on {ROUTINE_END_LABEL}. Saved retakes, moves and hidden classes stay here but do not appear on the timetable until the next routine is published.
+        </p>
+      )}
 
       {!signedIn ? (
         <div className="mt-3">

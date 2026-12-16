@@ -120,6 +120,7 @@ export async function syncScheduledNotifications({
   pausedClassDates = [],
   suppressedOccurrences = [],
   oneOffClassAlerts = [],
+  endDateKey = null,
 }: {
   enabled: boolean
   classes: RoutineItem[]
@@ -131,6 +132,8 @@ export async function syncScheduledNotifications({
   suppressedOccurrences?: readonly { classId: string; dateKey: string }[]
   /** Alerts for a class that only meets at this date and time once. */
   oneOffClassAlerts?: readonly OneOffClassAlert[]
+  /** Last date the published routine is valid; nothing is scheduled after it. */
+  endDateKey?: string | null
 }): Promise<number> {
   browserTimers.forEach(clearTimeout)
   browserTimers = []
@@ -146,6 +149,7 @@ export async function syncScheduledNotifications({
     for (let week = 0; week < 6; week++) {
       const at = nextClassAlarm(item, leadMinutes, week, now)
       const classDate = localDateKey(at)
+      if (endDateKey && classDate > endDateKey) continue
       if (at > now && !suppressedSet.has(`${item.id}|${classDate}`) && !holidayDateSet.has(classDate) && !pausedClassDateSet.has(classDate)) scheduled.push({
         id: idFor(`class|${item.id}|${at.toISOString()}`),
         title: `Class soon · ${item.courseCode}`,
@@ -155,6 +159,7 @@ export async function syncScheduledNotifications({
     }
   }
   for (const alert of oneOffClassAlerts) {
+    if (endDateKey && alert.dateKey > endDateKey) continue
     const [year, month, day] = alert.dateKey.split('-').map(Number)
     if (!year || !month || !day) continue
     const at = new Date(year, month - 1, day)
