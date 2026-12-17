@@ -3,8 +3,8 @@
  * per device so the notice appears once for each changelog revision.
  */
 export const APP_CHANGELOG = {
-  id: 'web-2026-12-16-semester-cutoff',
-  date: 'December 16, 2026',
+  id: 'web-2026-12-17-profile-section-lab-group',
+  date: 'December 17, 2026',
   items: [
     'The Fall 2026 timetable now ends after the December 23 final exam. Dates and classes clear themselves until the next routine is published.',
     'Add your own retake class — code, title, day, time, teacher and room — from Settings or by tapping any class.',
@@ -13,6 +13,7 @@ export const APP_CHANGELOG = {
     'Mark a regular section class as “Not attending” to dim it when you sit a retake instead — or undo it any time.',
     'Retakes are included in the day tabs, next-class details, notifications and the .ics export.',
     'Retakes and one-date moves are saved to your signed-in account and stay private to you.',
+    'Pick your lab group from Your profile → Section, right beside your section options.',
   ],
 } as const
 

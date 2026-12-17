@@ -11,7 +11,13 @@ const FIELD =
   'settings-field w-full text-[15px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#007AFF]/60 dark:focus-visible:ring-[#0A84FF]/60'
 const PRIMARY =
   'ios-pressable ios-active w-full rounded-full py-2.5 text-[15px] font-semibold transition-opacity disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF]/60'
+const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF]/60 dark:focus-visible:ring-[#0A84FF]/60'
 type ThemeMode = 'light' | 'dark' | 'system'
+type LabGroupProps = {
+  labGroup: string
+  labGroups: string[]
+  onLabGroupChange: (value: string) => void
+}
 
 // Round profile picture, falling back to the first letter of the name / email.
 export function Avatar({
@@ -51,6 +57,9 @@ export function AccountSheet({
   onThemeModeChange,
   section,
   onChooseSection,
+  labGroup,
+  labGroups,
+  onLabGroupChange,
 }: {
   open: boolean
   onClose: () => void
@@ -60,7 +69,7 @@ export function AccountSheet({
   onThemeModeChange: (mode: ThemeMode) => void
   section: string
   onChooseSection: (section: string) => void
-}) {
+} & LabGroupProps) {
   const sheet = useSheetMotion(open, onClose)
 
   useEffect(() => {
@@ -116,9 +125,9 @@ export function AccountSheet({
           ) : auth.recovery && auth.user ? (
             <NewPasswordForm auth={auth} onDone={sheet.close} />
           ) : auth.user ? (
-            <ProfileView auth={auth} onClose={sheet.close} themeMode={themeMode} onThemeModeChange={onThemeModeChange} section={section} onChooseSection={onChooseSection} />
+            <ProfileView auth={auth} onClose={sheet.close} themeMode={themeMode} onThemeModeChange={onThemeModeChange} section={section} onChooseSection={onChooseSection} labGroup={labGroup} labGroups={labGroups} onLabGroupChange={onLabGroupChange} />
           ) : (
-            <SignedOutView auth={auth} reason={reason} section={section} onChooseSection={onChooseSection} />
+            <SignedOutView auth={auth} reason={reason} section={section} onChooseSection={onChooseSection} labGroup={labGroup} labGroups={labGroups} onLabGroupChange={onLabGroupChange} />
           )}
         </div>
       </div>
@@ -185,12 +194,15 @@ function SignedOutView({
   reason,
   section,
   onChooseSection,
+  labGroup,
+  labGroups,
+  onLabGroupChange,
 }: {
   auth: AuthState
   reason?: string
   section: string
   onChooseSection: (section: string) => void
-}) {
+} & LabGroupProps) {
   const [mode, setMode] = useState<Mode>('signin')
   const [tab, setTab] = useState<'edit' | 'section'>('edit')
   const [email, setEmail] = useState('')
@@ -222,7 +234,7 @@ function SignedOutView({
     <div>
       <ProfileTabs tab={tab} onChange={setTab} />
       {tab === 'section' ? (
-        <SectionPanel section={section} onChoose={onChooseSection} />
+        <SectionPanel section={section} onChoose={onChooseSection} labGroup={labGroup} labGroups={labGroups} onLabGroupChange={onLabGroupChange} />
       ) : (
         <>
       {reason && <p className="mb-3 text-[14px] text-slate-500 dark:text-slate-400">{reason}</p>}
@@ -334,6 +346,9 @@ function ProfileView({
   onThemeModeChange,
   section,
   onChooseSection,
+  labGroup,
+  labGroups,
+  onLabGroupChange,
 }: {
   auth: AuthState
   onClose: () => void
@@ -341,7 +356,7 @@ function ProfileView({
   onThemeModeChange: (mode: ThemeMode) => void
   section: string
   onChooseSection: (section: string) => void
-}) {
+} & LabGroupProps) {
   const [tab, setTab] = useState<'edit' | 'section'>('edit')
   const fileRef = useRef<HTMLInputElement>(null)
   const [photoBusy, setPhotoBusy] = useState(false)
@@ -362,7 +377,7 @@ function ProfileView({
     <div>
       <ProfileTabs tab={tab} onChange={setTab} />
       {tab === 'section' ? (
-        <SectionPanel section={section} onChoose={onChooseSection} />
+        <SectionPanel section={section} onChoose={onChooseSection} labGroup={labGroup} labGroups={labGroups} onLabGroupChange={onLabGroupChange} />
       ) : (
         <>
       <section className="settings-group flex flex-col items-center gap-2 p-4">
@@ -433,7 +448,16 @@ function ProfileTabs({ tab, onChange }: { tab: 'edit' | 'section'; onChange: (ta
 }
 
 // Shows the currently chosen section and lets the user switch; saves instantly.
-function SectionPanel({ section, onChoose }: { section: string; onChoose: (section: string) => void }) {
+function SectionPanel({
+  section,
+  onChoose,
+  labGroup,
+  labGroups,
+  onLabGroupChange,
+}: {
+  section: string
+  onChoose: (section: string) => void
+} & LabGroupProps) {
   return (
     <div className="pb-1">
       <div className="settings-group mb-3 flex min-h-11 items-center justify-between rounded-xl px-3 py-2.5">
@@ -455,6 +479,34 @@ function SectionPanel({ section, onChoose }: { section: string; onChoose: (secti
         ))}
       </div>
       <p className="mt-3 text-[12px] text-slate-400 dark:text-slate-500">The routine updates as soon as you pick a section.</p>
+
+      <section className="settings-group mt-4 rounded-2xl p-3.5">
+        <h3 className="text-[14px] font-semibold">Lab group · {section}</h3>
+        <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">Choose your group to highlight its labs. Other groups stay visible but dimmed.</p>
+        <div className="settings-segmented mt-3" role="group" aria-label="Highlight lab group">
+          {[
+            { value: 'all', label: 'All groups' },
+            ...labGroups.map((group) => ({ value: group, label: `Group ${group}` })),
+          ].map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => onLabGroupChange(option.value)}
+              aria-pressed={labGroup === option.value}
+              className={`ios-pressable text-[12px] ${FOCUS} ${
+                labGroup === option.value
+                  ? 'ios-active'
+                  : 'text-slate-600 hover:bg-black/5 dark:text-slate-300 dark:hover:bg-white/10'
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        {labGroups.length === 0 && (
+          <p className="mt-2 text-[12px] text-slate-500 dark:text-slate-400">No split lab groups are listed for this section.</p>
+        )}
+      </section>
     </div>
   )
 }

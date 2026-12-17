@@ -17,9 +17,6 @@ export const FeatureCenterSheet = memo(function FeatureCenterSheet({
   open,
   onClose,
   section,
-  labGroup,
-  labGroups,
-  onLabGroupChange,
   routineEnded,
   scheduleNotice,
   onDismissScheduleNotice,
@@ -50,9 +47,6 @@ export const FeatureCenterSheet = memo(function FeatureCenterSheet({
   open: boolean
   onClose: () => void
   section: string
-  labGroup: string
-  labGroups: string[]
-  onLabGroupChange: (value: string) => void
   routineEnded: boolean
   scheduleNotice: ScheduleNotice | null
   onDismissScheduleNotice: () => void
@@ -165,23 +159,6 @@ export const FeatureCenterSheet = memo(function FeatureCenterSheet({
               </div>
             </section>
           )}
-
-          <section className="settings-group mt-4 rounded-2xl p-3.5">
-            <h3 className="text-[14px] font-semibold">Lab group · {section}</h3>
-            <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">Choose your group to highlight its labs. Other groups stay visible but dimmed.</p>
-            <div className="settings-segmented mt-3" role="group" aria-label="Highlight lab group">
-              {[
-                { value: 'all', label: 'All groups' },
-                ...labGroups.map((group) => ({ value: group, label: `Group ${group}` })),
-              ].map((option) => (
-                <button key={option.value} type="button" onClick={() => onLabGroupChange(option.value)} aria-pressed={labGroup === option.value}
-                  className={`ios-pressable text-[12px] ${FOCUS} ${labGroup === option.value ? 'ios-active' : 'text-slate-600 hover:bg-black/5 dark:text-slate-300 dark:hover:bg-white/10'}`}>
-                  {option.label}
-                </button>
-              ))}
-              {labGroups.length === 0 && <p className="col-span-3 text-[12px] text-slate-500">No split lab groups are listed for this section.</p>}
-            </div>
-          </section>
 
           <CustomScheduleManager
             signedIn={signedIn}
