@@ -74,7 +74,7 @@ export default function Page() {
   const [accountReason, setAccountReason] = useState<string | undefined>(undefined)
 
   const openAccount = useCallback((reason?: string) => {
-    setAccountReason(reason)
+    setAccountReason(typeof reason === 'string' ? reason : undefined)
     setAccountOpen(true)
   }, [])
 
@@ -565,7 +565,7 @@ export default function Page() {
             dayDoneCount={dayDoneCount}
             isViewingToday={isViewingToday}
             now={reminderNow}
-            onOpenAccount={openAccount}
+            onOpenAccount={() => openAccount()}
             onToggle={toggleReminder}
           />
 
@@ -616,15 +616,15 @@ export default function Page() {
           onThemeModeChange={chooseThemeMode}
           section={selectedSection}
           onChooseSection={chooseSection}
+          labGroup={labGroup}
+          labGroups={labGroups}
+          onLabGroupChange={chooseLabGroup}
         />
 
         <FeatureCenterSheet
           open={featuresOpen}
           onClose={closeFeatures}
           section={selectedSection}
-          labGroup={labGroup}
-          labGroups={labGroups}
-          onLabGroupChange={chooseLabGroup}
           routineEnded={routineEnded}
           scheduleNotice={scheduleNotice}
           onDismissScheduleNotice={dismissNotice}
