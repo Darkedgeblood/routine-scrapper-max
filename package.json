@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --experimental-strip-types --test tests/personal-routine-access.test.ts tests/app-version.test.ts tests/app-update-release.test.ts tests/exam-routine.test.ts tests/routine-validity.test.ts tests/calendar-export.test.ts tests/app-changelog.test.ts tests/sheet-gesture.test.ts tests/day-drag.test.ts tests/liquid-nav.test.ts tests/glass-rim.test.ts tests/custom-schedule.test.ts"
+    "test": "node --experimental-strip-types --test tests/personal-routine-access.test.ts tests/app-version.test.ts tests/app-update-release.test.ts tests/exam-routine.test.ts tests/routine-validity.test.ts tests/calendar-export.test.ts tests/app-changelog.test.ts tests/sheet-gesture.test.ts tests/day-drag.test.ts tests/liquid-nav.test.ts tests/glass-rim.test.ts tests/custom-schedule.test.ts tests/notification-tunes.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
@@ -15,6 +15,7 @@
     "@capacitor/browser": "^8.0.5",
     "@capacitor/core": "^8.5.3",
     "@capacitor/local-notifications": "^8.3.1",
+    "@ifaz/notification-tune": "file:plugins/notification-tune",
     "@supabase/supabase-js": "^2.117.3",
     "@vercel/analytics": "1.6.1",
     "class-variance-authority": "^0.7.1",

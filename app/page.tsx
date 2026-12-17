@@ -24,7 +24,26 @@ import { DashboardFooter } from '@/components/dashboard-footer'
 import { AppSplash } from '@/components/app-splash'
 import { ChangelogPopup } from '@/components/changelog-popup'
 import { downloadRoutineCalendar } from '@/lib/calendar-export'
-import { clearScheduledNotifications, requestNotificationPermission, sendTestNotification, syncScheduledNotifications } from '@/lib/notification-scheduler'
+import {
+  checkExactAlarmAccess,
+  clearScheduledNotifications,
+  isNativeNotificationDevice,
+  isTunePickerAvailable,
+  loadSystemTones,
+  previewAlertTune,
+  requestExactAlarmAccess,
+  requestNotificationPermission,
+  sendTestNotification,
+  stopAlertTunePreview,
+  syncScheduledNotifications,
+} from '@/lib/notification-scheduler'
+import {
+  DEFAULT_TUNE_LABEL,
+  TUNE_STORAGE_KEY,
+  TUNE_TITLE_STORAGE_KEY,
+  normalizeTuneUri,
+  type SystemTone,
+} from '@/lib/notification-tunes'
 import { BANGLADESH_NATIONAL_HOLIDAYS, getBangladeshNationalHoliday } from '@/lib/bangladesh-holidays'
 import { checkForScheduleChanges, dismissScheduleNotice, type ScheduleNotice } from '@/lib/schedule-changes'
 import { monitorAppUpdates, startApkUpdate, type AppUpdate } from '@/lib/app-updates'
@@ -71,6 +90,13 @@ export default function Page() {
   const [notificationLead, setNotificationLead] = useState(10)
   const [notificationError, setNotificationError] = useState<string | null>(null)
   const [notificationStatus, setNotificationStatus] = useState<string | null>(null)
+  const [notificationTune, setNotificationTune] = useState<string | null>(null)
+  const [notificationTuneTitle, setNotificationTuneTitle] = useState(DEFAULT_TUNE_LABEL)
+  const [systemTones, setSystemTones] = useState<SystemTone[]>([])
+  const [tunePickerAvailable, setTunePickerAvailable] = useState(false)
+  const [nativeNotificationDevice, setNativeNotificationDevice] = useState(false)
+  const [tonesLoading, setTonesLoading] = useState(false)
+  const [exactAlarmsAllowed, setExactAlarmsAllowed] = useState<boolean | null>(null)
   const [accountReason, setAccountReason] = useState<string | undefined>(undefined)
 
   const openAccount = useCallback((reason?: string) => {
@@ -153,6 +179,15 @@ export default function Page() {
     setNotificationsEnabled(window.localStorage.getItem('routine-notifications-enabled') === '1')
     const savedLead = Number(window.localStorage.getItem('routine-notification-lead'))
     if ([5, 10, 15, 30].includes(savedLead)) setNotificationLead(savedLead)
+    const savedTune = normalizeTuneUri(window.localStorage.getItem(TUNE_STORAGE_KEY))
+    setNotificationTune(savedTune)
+    setNotificationTuneTitle(
+      savedTune
+        ? window.localStorage.getItem(TUNE_TITLE_STORAGE_KEY) || 'Custom tone'
+        : DEFAULT_TUNE_LABEL
+    )
+    setNativeNotificationDevice(isNativeNotificationDevice())
+    setTunePickerAvailable(isTunePickerAvailable())
     setScheduleNotice(hasRoutineEnded(toDateKey(new Date())) ? null : checkForScheduleChanges(ROUTINE_DATA))
     setNow(new Date())
     setIsMounted(true)
@@ -176,6 +211,55 @@ export default function Page() {
       window.clearTimeout(exitTimer)
     }
   }, [])
+
+  // Load the phone's notification, alarm, and ringtone sounds for the tune picker.
+  useEffect(() => {
+    if (!isMounted || !tunePickerAvailable) return
+    let cancelled = false
+    setTonesLoading(true)
+    void loadSystemTones()
+      .then((tones) => {
+        if (!cancelled) setSystemTones(tones)
+      })
+      .catch(() => {
+        // The selector still offers System default if a device hides its tones.
+      })
+      .finally(() => {
+        if (!cancelled) setTonesLoading(false)
+      })
+    return () => { cancelled = true }
+  }, [isMounted, tunePickerAvailable])
+
+  // Keep the saved title in sync once the device tone list identifies the URI.
+  useEffect(() => {
+    if (!notificationTune) return
+    const match = systemTones.find((tone) => tone.uri === notificationTune)
+    if (match && match.title !== notificationTuneTitle) {
+      setNotificationTuneTitle(match.title)
+      window.localStorage.setItem(TUNE_TITLE_STORAGE_KEY, match.title)
+    }
+  }, [notificationTune, systemTones, notificationTuneTitle])
+
+  // Android 12+ exact alarms need an explicit toggle; refresh when returning from Settings.
+  useEffect(() => {
+    if (!isMounted) return
+    let cancelled = false
+    const refresh = () => {
+      void checkExactAlarmAccess().then((allowed) => {
+        if (!cancelled) setExactAlarmsAllowed(allowed)
+      }).catch(() => {})
+    }
+    refresh()
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      cancelled = true
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [isMounted])
+
+  useEffect(() => () => { void stopAlertTunePreview() }, [])
 
   const chooseThemeMode = (mode: ThemeMode) => {
     const nextDark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
@@ -233,9 +317,19 @@ export default function Page() {
         setNotificationError('Notifications are blocked. Allow them for Routine Scrapper Max in your phone settings, then try again.')
         return
       }
+      let exactAllowed = await checkExactAlarmAccess()
+      if (!exactAllowed) {
+        setNotificationStatus('Allow “Alarms & reminders” so alerts arrive on time…')
+        exactAllowed = await requestExactAlarmAccess()
+      }
+      setExactAlarmsAllowed(exactAllowed)
       window.localStorage.setItem('routine-notifications-enabled', '1')
       setNotificationsEnabled(true)
-      setNotificationStatus('Permission granted. Scheduling your upcoming alerts…')
+      setNotificationStatus(
+        exactAllowed
+          ? 'Permission granted. Scheduling your upcoming alerts…'
+          : 'Permission granted. Alerts are scheduled; allow “Alarms & reminders” for on-time delivery when your phone is idle.'
+      )
     } catch (error) {
       const reason = error instanceof Error && error.message ? error.message : 'Android could not check notification permission.'
       setNotificationError(`Could not enable alerts: ${reason} Check notification permission in your phone settings and try again.`)
@@ -247,21 +341,67 @@ export default function Page() {
     setNotificationsEnabled(false)
     setNotificationError(null)
     setNotificationStatus('Notifications are off.')
+    void stopAlertTunePreview()
   }, [])
 
   const testNotification = useCallback(async () => {
     setNotificationError(null)
     try {
-      await sendTestNotification()
+      await sendTestNotification({ tuneUri: notificationTune, exactAlarmsAllowed: exactAlarmsAllowed === true })
       setNotificationStatus('Test alert scheduled for 5 seconds from now.')
     } catch {
       setNotificationError('Test alert could not be scheduled. Check your phone notification settings.')
     }
-  }, [])
+  }, [notificationTune, exactAlarmsAllowed])
 
   const changeNotificationLead = useCallback((minutes: number) => {
     setNotificationLead(minutes)
     window.localStorage.setItem('routine-notification-lead', String(minutes))
+  }, [])
+
+  const changeNotificationTune = useCallback((value: string) => {
+    const uri = normalizeTuneUri(value)
+    const match = uri ? systemTones.find((tone) => tone.uri === uri) : null
+    const title = uri ? match?.title ?? 'Custom tone' : DEFAULT_TUNE_LABEL
+    setNotificationTune(uri)
+    setNotificationTuneTitle(title)
+    if (uri) {
+      window.localStorage.setItem(TUNE_STORAGE_KEY, uri)
+      window.localStorage.setItem(TUNE_TITLE_STORAGE_KEY, title)
+    } else {
+      window.localStorage.removeItem(TUNE_STORAGE_KEY)
+      window.localStorage.removeItem(TUNE_TITLE_STORAGE_KEY)
+    }
+    setNotificationError(null)
+    if (isTunePickerAvailable()) {
+      void previewAlertTune(uri).catch(() => {
+        setNotificationError('That sound could not be played. Pick another tune or try again.')
+      })
+    }
+  }, [systemTones])
+
+  const playNotificationTune = useCallback(async () => {
+    setNotificationError(null)
+    try {
+      await previewAlertTune(notificationTune)
+    } catch {
+      setNotificationError('That sound could not be played. Pick another tune or try again.')
+    }
+  }, [notificationTune])
+
+  const allowExactAlarms = useCallback(async () => {
+    setNotificationError(null)
+    try {
+      const allowed = await requestExactAlarmAccess()
+      setExactAlarmsAllowed(allowed)
+      setNotificationStatus(
+        allowed
+          ? 'On-time alerts enabled. Scheduling your upcoming alerts…'
+          : 'Still not allowed. Alerts will arrive a little later when your phone is idle.'
+      )
+    } catch {
+      setNotificationError('Could not open alarm settings. Allow “Alarms & reminders” for this app in your phone settings.')
+    }
   }, [])
 
   const dismissNotice = useCallback(() => {
@@ -337,6 +477,8 @@ export default function Page() {
       suppressedOccurrences: moveEffects.suppressed,
       oneOffClassAlerts: moveEffects.oneOff,
       endDateKey: ROUTINE_END_DATE,
+      tuneUri: notificationTune,
+      exactAlarmsAllowed: exactAlarmsAllowed === true,
     }).then((count) => {
       if (!cancelled && notificationsEnabled) {
         setNotificationStatus(count > 0 ? `${count} upcoming alerts scheduled on this device.` : 'No upcoming alerts need scheduling yet.')
@@ -345,7 +487,7 @@ export default function Page() {
       if (!cancelled) setNotificationError('Could not schedule alerts. Check phone notification settings and try again.')
     })
     return () => { cancelled = true }
-  }, [isMounted, notificationsEnabled, selectedSectionClasses, selectedSection, reminders, notificationLead, moveEffects])
+  }, [isMounted, notificationsEnabled, selectedSectionClasses, selectedSection, reminders, notificationLead, moveEffects, notificationTune, exactAlarmsAllowed])
 
   // How many active classes each day of the week has (shown under each day tab).
   const weekCounts = useMemo(() => {
@@ -637,6 +779,16 @@ export default function Page() {
           onLeadChange={changeNotificationLead}
           notificationError={notificationError}
           notificationStatus={notificationStatus}
+          notificationTune={notificationTune}
+          notificationTuneTitle={notificationTuneTitle}
+          systemTones={systemTones}
+          tunePickerAvailable={tunePickerAvailable}
+          nativeNotificationDevice={nativeNotificationDevice}
+          tonesLoading={tonesLoading}
+          onTuneChange={changeNotificationTune}
+          onPreviewTune={playNotificationTune}
+          exactAlarmsAllowed={exactAlarmsAllowed}
+          onAllowExactAlarms={allowExactAlarms}
           onExportCalendar={exportCalendar}
           signedIn={!!auth.user}
           onOpenAccount={openAccountFromFeatures}

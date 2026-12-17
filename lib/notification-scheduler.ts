@@ -1,10 +1,30 @@
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import type { Reminder } from '@/lib/reminders'
+import { alertChannelId, isManagedAlertChannel, normalizeTuneUri, type SystemTone } from '@/lib/notification-tunes'
 import type { RoutineItem } from '@/lib/routine-data'
 
 let browserTimers: ReturnType<typeof setTimeout>[] = []
-const CHANNEL_ID = 'routine-alerts'
+let scheduleGeneration = 0
+let nativeQueue: Promise<void> = Promise.resolve()
+const CHANNEL_NAME = 'Routine reminders'
+
+/** Serialize native notification writes so a stale resync can never win a race. */
+function enqueueNative<T>(task: () => Promise<T>): Promise<T> {
+  const run = nativeQueue.then(task, task)
+  nativeQueue = run.then(() => undefined, () => undefined)
+  return run
+}
+const CHANNEL_DESCRIPTION = 'Class and due-date reminders with sound and vibration'
+
+type NotificationTunePlugin = {
+  getTones(): Promise<{ tones: SystemTone[]; defaultUri?: string }>
+  ensureChannel(options: { id: string; name: string; description?: string; uri: string | null }): Promise<{ id: string; created: boolean }>
+  previewTone(options: { uri: string | null }): Promise<void>
+  stopPreview(): Promise<void>
+}
+
+const NotificationTune = registerPlugin<NotificationTunePlugin>('NotificationTune')
 
 export type OneOffClassAlert = {
   id: string
@@ -20,6 +40,20 @@ function idFor(value: string, offset = 1) {
   let hash = 2166136261
   for (let i = 0; i < value.length; i++) hash = Math.imul(hash ^ value.charCodeAt(i), 16777619)
   return offset + ((hash >>> 0) % 1_000_000)
+}
+
+function isAndroid() {
+  return Capacitor.getPlatform() === 'android'
+}
+
+/** True on the Android app build that includes the native system-tone bridge. */
+export function isTunePickerAvailable(): boolean {
+  return isAndroid() && Capacitor.isPluginAvailable('NotificationTune')
+}
+
+/** True inside the Android/Capacitor shell (including older APK builds). */
+export function isNativeNotificationDevice(): boolean {
+  return Capacitor.isNativePlatform()
 }
 
 function nextClassAlarm(item: RoutineItem, leadMinutes: number, weekOffset: number, now: Date) {
@@ -51,6 +85,76 @@ function browserNotify(title: string, body: string) {
   })
 }
 
+/** Load the phone's notification, alarm, and ringtone sounds for the settings picker. */
+export async function loadSystemTones(): Promise<SystemTone[]> {
+  if (!isTunePickerAvailable()) return []
+  const result = await NotificationTune.getTones()
+  return Array.isArray(result?.tones) ? result.tones : []
+}
+
+/** Play a short preview of a chosen system tone (null = system default). */
+export async function previewAlertTune(tuneUri: string | null): Promise<void> {
+  if (!isTunePickerAvailable()) return
+  await NotificationTune.previewTone({ uri: normalizeTuneUri(tuneUri) })
+}
+
+export async function stopAlertTunePreview(): Promise<void> {
+  if (!isTunePickerAvailable()) return
+  try {
+    await NotificationTune.stopPreview()
+  } catch {
+    // A preview that already finished needs no cleanup.
+  }
+}
+
+/**
+ * Reminder channels must be IMPORTANCE_HIGH to pop up as a heads-up banner.
+ * Sound and vibration live on the channel on Android 8+, and channels are
+ * immutable, so the scheduler picks a channel id derived from the chosen tune.
+ */
+async function ensureAlertChannel(tuneUri: string | null): Promise<string> {
+  const id = alertChannelId(tuneUri)
+  const normalized = normalizeTuneUri(tuneUri)
+  if (isTunePickerAvailable()) {
+    try {
+      await NotificationTune.ensureChannel({ id, name: CHANNEL_NAME, description: CHANNEL_DESCRIPTION, uri: normalized })
+      return id
+    } catch {
+      // Fall back to the Capacitor channel below so reminders still fire.
+    }
+  }
+  try {
+    await LocalNotifications.createChannel({
+      id,
+      name: CHANNEL_NAME,
+      description: CHANNEL_DESCRIPTION,
+      importance: 4,
+      visibility: 1,
+      vibration: true,
+      lights: true,
+      lightColor: '#0A84FF',
+    })
+  } catch {
+    // Older Android versions and browsers do not expose channels.
+  }
+  return id
+}
+
+/** Remove channels for previously chosen tunes so system settings stay tidy. */
+async function cleanupOldAlertChannels(activeChannelId: string) {
+  if (!isAndroid()) return
+  try {
+    const { channels } = await LocalNotifications.listChannels()
+    for (const channel of channels) {
+      if (channel.id !== activeChannelId && isManagedAlertChannel(channel.id)) {
+        await LocalNotifications.deleteChannel({ id: channel.id }).catch(() => {})
+      }
+    }
+  } catch {
+    // listChannels is unavailable before Android 8.
+  }
+}
+
 export async function requestNotificationPermission() {
   if (Capacitor.isNativePlatform()) {
     if (!Capacitor.isPluginAvailable('LocalNotifications')) {
@@ -71,23 +175,56 @@ export async function requestNotificationPermission() {
   return permission === 'granted'
 }
 
-export async function sendTestNotification() {
+/** Whether Android 12+ lets this app fire alarms at the exact scheduled minute. */
+export async function checkExactAlarmAccess(): Promise<boolean> {
+  if (!isAndroid() || !Capacitor.isPluginAvailable('LocalNotifications')) return true
+  try {
+    const status = await LocalNotifications.checkExactNotificationSetting()
+    return status.exact_alarm === 'granted'
+  } catch {
+    return true
+  }
+}
+
+/** Open the system Alarms & reminders screen and report the result when the user returns. */
+export async function requestExactAlarmAccess(): Promise<boolean> {
+  if (!isAndroid() || !Capacitor.isPluginAvailable('LocalNotifications')) return true
+  try {
+    const status = await LocalNotifications.changeExactNotificationSetting()
+    return status.exact_alarm === 'granted'
+  } catch {
+    return checkExactAlarmAccess()
+  }
+}
+
+export async function sendTestNotification({
+  tuneUri = null,
+  exactAlarmsAllowed = false,
+}: {
+  tuneUri?: string | null
+  exactAlarmsAllowed?: boolean
+} = {}) {
   const title = 'Routine notifications are on'
   const body = 'Your phone can now show local reminders.'
+  const generation = ++scheduleGeneration
 
   if (Capacitor.isNativePlatform()) {
-    await LocalNotifications.createChannel({ id: CHANNEL_ID, name: 'Routine reminders', importance: 4 })
-    await LocalNotifications.schedule({
-      notifications: [{
-        id: 2_000_001,
-        title,
-        body,
-        schedule: { at: new Date(Date.now() + 5_000), allowWhileIdle: true },
-        isExactNotification: false,
-        channelId: CHANNEL_ID,
-      }],
+    return enqueueNative(async () => {
+      if (generation !== scheduleGeneration) return
+      const channelId = await ensureAlertChannel(tuneUri)
+      await LocalNotifications.schedule({
+        notifications: [{
+          id: 2_000_001,
+          title,
+          body,
+          schedule: { at: new Date(Date.now() + 5_000), allowWhileIdle: true },
+          foreground: true,
+          isExactNotification: exactAlarmsAllowed,
+          channelId,
+        }],
+      })
+      if (generation === scheduleGeneration) await cleanupOldAlertChannels(channelId)
     })
-    return
   }
 
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
@@ -106,9 +243,12 @@ async function clearNativeNotifications() {
 }
 
 export async function clearScheduledNotifications() {
+  scheduleGeneration++
   browserTimers.forEach(clearTimeout)
   browserTimers = []
-  if (Capacitor.isNativePlatform()) await clearNativeNotifications()
+  if (Capacitor.isNativePlatform()) {
+    await enqueueNative(async () => { await clearNativeNotifications() })
+  }
 }
 
 export async function syncScheduledNotifications({
@@ -121,6 +261,8 @@ export async function syncScheduledNotifications({
   suppressedOccurrences = [],
   oneOffClassAlerts = [],
   endDateKey = null,
+  tuneUri = null,
+  exactAlarmsAllowed = false,
 }: {
   enabled: boolean
   classes: RoutineItem[]
@@ -134,11 +276,14 @@ export async function syncScheduledNotifications({
   oneOffClassAlerts?: readonly OneOffClassAlert[]
   /** Last date the published routine is valid; nothing is scheduled after it. */
   endDateKey?: string | null
+  /** Chosen system tone URI, or null for the system default notification sound. */
+  tuneUri?: string | null
+  /** Android 12+ exact-alarm permission; false schedules inexact without prompting. */
+  exactAlarmsAllowed?: boolean
 }): Promise<number> {
+  const generation = ++scheduleGeneration
   browserTimers.forEach(clearTimeout)
   browserTimers = []
-  if (Capacitor.isNativePlatform()) await clearNativeNotifications()
-  if (!enabled) return 0
 
   const now = new Date()
   const holidayDateSet = new Set(holidayDates)
@@ -188,24 +333,37 @@ export async function syncScheduledNotifications({
 
   const unique = [...new Map(scheduled.map((item) => [item.id, item])).values()]
   if (Capacitor.isNativePlatform()) {
-    if (unique.length === 0) return 0
-    try {
-      await LocalNotifications.createChannel({ id: CHANNEL_ID, name: 'Routine reminders', importance: 4 })
-      const result = await LocalNotifications.schedule({
-        notifications: unique.map(({ id, title, body, at }) => ({
-          id,
-          title,
-          body,
-          schedule: { at, allowWhileIdle: true, isExactNotification: false },
-          channelId: CHANNEL_ID,
-        })),
-      })
-      return result.notifications.length
-    } catch (error) {
-      throw error instanceof Error ? error : new Error('Native notification scheduling failed.')
-    }
+    return enqueueNative(async () => {
+      if (generation !== scheduleGeneration) return 0
+      await clearNativeNotifications()
+      if (!enabled || generation !== scheduleGeneration) return 0
+      const channelId = await ensureAlertChannel(tuneUri)
+      if (generation !== scheduleGeneration) return 0
+      let count = 0
+      if (unique.length > 0) {
+        try {
+          const result = await LocalNotifications.schedule({
+            notifications: unique.map(({ id, title, body, at }) => ({
+              id,
+              title,
+              body,
+              schedule: { at, allowWhileIdle: true },
+              foreground: true,
+              isExactNotification: exactAlarmsAllowed,
+              channelId,
+            })),
+          })
+          count = result.notifications.length
+        } catch (error) {
+          throw error instanceof Error ? error : new Error('Native notification scheduling failed.')
+        }
+      }
+      if (generation === scheduleGeneration) await cleanupOldAlertChannels(channelId)
+      return count
+    })
   }
 
+  if (!enabled) return 0
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return 0
   const maxDelay = 2_147_000_000
   for (const item of unique) {
@@ -215,4 +373,3 @@ export async function syncScheduledNotifications({
   }
   return browserTimers.length
 }
-

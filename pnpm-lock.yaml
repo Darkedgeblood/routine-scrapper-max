@@ -23,6 +23,9 @@ importers:
       '@capacitor/local-notifications':
         specifier: ^8.3.1
         version: 8.3.1(@capacitor/core@8.5.3)
+      '@ifaz/notification-tune':
+        specifier: file:plugins/notification-tune
+        version: file:plugins/notification-tune
       '@supabase/supabase-js':
         specifier: ^2.117.3
         version: 2.117.3
@@ -328,6 +331,9 @@ packages:
     engines: {node: '>=18.14.1'}
     peerDependencies:
       hono: 4.12.25
+
+  '@ifaz/notification-tune@file:plugins/notification-tune':
+    resolution: {directory: plugins/notification-tune, type: directory}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -2971,6 +2977,8 @@ snapshots:
   '@hono/node-server@1.19.14(hono@4.12.25)':
     dependencies:
       hono: 4.12.25
+
+  '@ifaz/notification-tune@file:plugins/notification-tune': {}
 
   '@img/colour@1.1.0':
     optional: true

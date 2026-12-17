@@ -1,0 +1,11 @@
+{
+  "name": "@ifaz/notification-tune",
+  "version": "1.0.0",
+  "description": "Android system notification tune picker and alert channel bridge for Routine Scrapper Max",
+  "private": true,
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  }
+}

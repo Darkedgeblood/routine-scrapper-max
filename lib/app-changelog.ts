@@ -3,9 +3,11 @@
  * per device so the notice appears once for each changelog revision.
  */
 export const APP_CHANGELOG = {
-  id: 'web-2026-12-17-profile-section-lab-group',
+  id: 'web-2026-12-17-reminder-tones',
   date: 'December 17, 2026',
   items: [
+    'Class and due-date reminders now pop up as high-priority alerts with sound and vibration, even over other apps.',
+    'On Android, choose your reminder tune from your phone’s notification, alarm, or ringtone sounds and preview it before saving.',
     'The Fall 2026 timetable now ends after the December 23 final exam. Dates and classes clear themselves until the next routine is published.',
     'Add your own retake class — code, title, day, time, teacher and room — from Settings or by tapping any class.',
     'Retakes show the amber Retake badge alongside your regular routine, even while browsing another section.',

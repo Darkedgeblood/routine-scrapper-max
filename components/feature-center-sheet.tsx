@@ -1,11 +1,12 @@
 'use client'
 
 import { memo, useEffect, useMemo, useState } from 'react'
-import { Bell, CalendarDays, ChevronDown, CircleAlert, MessageSquareWarning, Share2, X } from 'lucide-react'
+import { Bell, CalendarDays, ChevronDown, CircleAlert, MessageSquareWarning, Play, Share2, X } from 'lucide-react'
 
 import type { ScheduleNotice } from '@/lib/schedule-changes'
 import type { RoutineItem } from '@/lib/routine-data'
 import { ROUTINE_END_LABEL } from '@/lib/routine-validity'
+import { DEFAULT_TUNE_LABEL, groupSystemTones, type SystemTone } from '@/lib/notification-tunes'
 import type { ClassMove, CustomRetake, RetakeDraft } from '@/lib/custom-schedule'
 import { CustomScheduleManager } from '@/components/custom-schedule-manager'
 import { useSheetMotion } from '@/components/sheet-motion'
@@ -29,6 +30,16 @@ export const FeatureCenterSheet = memo(function FeatureCenterSheet({
   onLeadChange,
   notificationError,
   notificationStatus,
+  notificationTune,
+  notificationTuneTitle,
+  systemTones,
+  tunePickerAvailable,
+  nativeNotificationDevice,
+  tonesLoading,
+  onTuneChange,
+  onPreviewTune,
+  exactAlarmsAllowed,
+  onAllowExactAlarms,
   onExportCalendar,
   signedIn,
   onOpenAccount,
@@ -59,6 +70,16 @@ export const FeatureCenterSheet = memo(function FeatureCenterSheet({
   onLeadChange: (minutes: number) => void
   notificationError: string | null
   notificationStatus: string | null
+  notificationTune: string | null
+  notificationTuneTitle: string
+  systemTones: SystemTone[]
+  tunePickerAvailable: boolean
+  nativeNotificationDevice: boolean
+  tonesLoading: boolean
+  onTuneChange: (value: string) => void
+  onPreviewTune: () => void | Promise<void>
+  exactAlarmsAllowed: boolean | null
+  onAllowExactAlarms: () => void | Promise<void>
   onExportCalendar: (weeks: number) => void
   signedIn: boolean
   onOpenAccount: () => void
@@ -97,6 +118,7 @@ export const FeatureCenterSheet = memo(function FeatureCenterSheet({
     () => [...new Map(classes.map((item) => [`${item.courseCode}|${item.subSection ?? ''}`, item])).values()],
     [classes]
   )
+  const toneGroups = useMemo(() => groupSystemTones(systemTones), [systemTones])
 
   if (!sheet.mounted) return null
 
@@ -191,23 +213,90 @@ export const FeatureCenterSheet = memo(function FeatureCenterSheet({
               </div>
             </div>
             {notificationsEnabled ? (
-              <div className="mt-3 flex items-center justify-between gap-3">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                 <label htmlFor="class-alert-lead" className="text-[12px] text-slate-500 dark:text-slate-400">Before class</label>
-                <select id="class-alert-lead" value={notificationLead} onChange={(event) => onLeadChange(Number(event.target.value))} className={`${FIELD} max-w-36 text-center`}>
-                  {[5, 10, 15, 30].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
-                </select>
-                <button type="button" onClick={onDisableNotifications} className={`shrink-0 text-[12px] font-semibold text-[#FF453A] ${FOCUS}`}>Turn off</button>
+                <div className="ml-auto flex items-center gap-3">
+                  <select id="class-alert-lead" value={notificationLead} onChange={(event) => onLeadChange(Number(event.target.value))} className={`${FIELD} w-28 min-w-0 px-2 text-center text-[13px]`}>
+                    {[5, 10, 15, 30].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
+                  </select>
+                  <button type="button" onClick={onDisableNotifications} className={`shrink-0 text-[12px] font-semibold text-[#FF453A] ${FOCUS}`}>Turn off</button>
+                </div>
               </div>
             ) : (
               <button type="button" onClick={() => void onEnableNotifications()} className={`ios-pressable ios-active mt-3 min-h-11 w-full rounded-full py-2.5 text-[13px] font-semibold ${FOCUS}`}>
                 Enable notifications
               </button>
             )}
+            {notificationsEnabled && (
+              <div className="mt-3">
+                {tunePickerAvailable ? (
+                  <div className="grid grid-cols-[minmax(0,1fr)_44px] items-end gap-2">
+                    <label htmlFor="class-alert-tune" className="grid min-w-0 gap-1">
+                      <span className="text-[12px] text-slate-500 dark:text-slate-400">Alert tune</span>
+                      <select
+                        id="class-alert-tune"
+                        value={notificationTune ?? ''}
+                        onChange={(event) => onTuneChange(event.target.value)}
+                        aria-describedby="class-alert-tune-help"
+                        className={`${FIELD} w-full min-w-0 text-[13px]`}
+                      >
+                        <option value="">{DEFAULT_TUNE_LABEL}</option>
+                        {notificationTune && !systemTones.some((tone) => tone.uri === notificationTune) && (
+                          <option value={notificationTune}>{notificationTuneTitle}</option>
+                        )}
+                        {toneGroups.map((group) => (
+                          <optgroup key={group.type} label={group.label}>
+                            {group.tones.map((tone) => (
+                              <option key={tone.uri} value={tone.uri}>{tone.title}</option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => void onPreviewTune()}
+                      aria-label="Play selected alert tune"
+                      title="Play tune"
+                      className={`rim-pill ios-pressable ios-active flex size-11 items-center justify-center rounded-full text-slate-600 dark:text-slate-300 ${FOCUS}`}
+                    >
+                      <Play aria-hidden="true" className="size-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <p id="class-alert-tune-help" className="rounded-xl bg-black/[0.03] px-3 py-2.5 text-[12px] text-slate-500 dark:bg-white/[0.05] dark:text-slate-400">
+                    {nativeNotificationDevice
+                      ? 'Install the latest Android update to pick from your phone’s notification, alarm, or ringtone sounds. Alerts currently use the system default sound.'
+                      : 'Alerts use your device’s default notification sound. In the Android app you can pick from your phone’s notification, alarm, or ringtone sounds.'}
+                  </p>
+                )}
+                {tunePickerAvailable && (
+                  <p id="class-alert-tune-help" className="mt-1.5 text-[11px] text-slate-400 dark:text-slate-500">
+                    {tonesLoading ? 'Loading sounds from your phone…' : 'Pick a tone to preview it. Alerts pop up with your chosen sound and vibration.'}
+                  </p>
+                )}
+              </div>
+            )}
+            {notificationsEnabled && exactAlarmsAllowed === false && (
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl bg-amber-500/10 px-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="text-[12px] font-semibold text-amber-700 dark:text-amber-300">On-time delivery</p>
+                  <p className="mt-0.5 text-[11px] text-amber-700/85 dark:text-amber-300/85">Allow “Alarms &amp; reminders” so alerts aren’t delayed when your phone is idle.</p>
+                </div>
+                <button type="button" onClick={() => void onAllowExactAlarms()} className={`ios-pressable ios-active min-h-9 shrink-0 rounded-full bg-amber-500/15 px-3 text-[12px] font-semibold text-amber-700 dark:bg-amber-400/15 dark:text-amber-300 ${FOCUS}`}>Allow</button>
+              </div>
+            )}
             {notificationsEnabled && <button type="button" onClick={() => void onTestNotification()} className={`rim-pill mt-3 w-full rounded-full py-2 text-[12px] font-semibold text-slate-600 dark:text-slate-300 ${FOCUS}`}>Send test alert</button>}
             {notificationStatus && <p role="status" className="mt-2 text-[12px] text-slate-500 dark:text-slate-400">{notificationStatus}</p>}
             {notificationError && <p role="alert" className="mt-2 text-[12px] text-amber-600 dark:text-amber-400">{notificationError}</p>}
-            {notificationsEnabled && !('Notification' in window) && <p className="mt-2 text-[11px] text-slate-400">This browser may not support notifications. The Android app uses scheduled device alerts.</p>}
-            {notificationsEnabled && <p className="mt-2 text-[11px] text-slate-400 dark:text-slate-500">On Android, alerts are scheduled on your device and can arrive with the app closed. In a browser, keep the page open for scheduled alerts.</p>}
+            {notificationsEnabled && !nativeNotificationDevice && !('Notification' in window) && <p className="mt-2 text-[11px] text-slate-400">This browser may not support notifications. The Android app uses scheduled device alerts.</p>}
+            {notificationsEnabled && (
+              <p className="mt-2 text-[11px] text-slate-400 dark:text-slate-500">
+                {nativeNotificationDevice
+                  ? 'Alerts pop up over other apps with sound and vibration, and can arrive with the app closed.'
+                  : 'Keep this page open for browser alerts; the Android app delivers them even when closed.'}
+              </p>
+            )}
           </section>
 
           <section className="settings-group mt-3 rounded-2xl p-3.5">
