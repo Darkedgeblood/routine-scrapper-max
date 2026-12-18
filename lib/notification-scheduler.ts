@@ -1,7 +1,8 @@
-import { Capacitor, registerPlugin } from '@capacitor/core'
+import { Capacitor } from '@capacitor/core'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import type { Reminder } from '@/lib/reminders'
 import { alertChannelId, isManagedAlertChannel, normalizeTuneUri, type SystemTone } from '@/lib/notification-tunes'
+import { NotificationTune } from '@/lib/native-notification-tune'
 import type { RoutineItem } from '@/lib/routine-data'
 
 let browserTimers: ReturnType<typeof setTimeout>[] = []
@@ -16,15 +17,6 @@ function enqueueNative<T>(task: () => Promise<T>): Promise<T> {
   return run
 }
 const CHANNEL_DESCRIPTION = 'Class and due-date reminders with sound and vibration'
-
-type NotificationTunePlugin = {
-  getTones(): Promise<{ tones: SystemTone[]; defaultUri?: string }>
-  ensureChannel(options: { id: string; name: string; description?: string; uri: string | null }): Promise<{ id: string; created: boolean }>
-  previewTone(options: { uri: string | null }): Promise<void>
-  stopPreview(): Promise<void>
-}
-
-const NotificationTune = registerPlugin<NotificationTunePlugin>('NotificationTune')
 
 export type OneOffClassAlert = {
   id: string
@@ -206,12 +198,25 @@ export async function sendTestNotification({
 } = {}) {
   const title = 'Routine notifications are on'
   const body = 'Your phone can now show local reminders.'
-  const generation = ++scheduleGeneration
+  const normalizedTune = normalizeTuneUri(tuneUri)
 
   if (Capacitor.isNativePlatform()) {
     return enqueueNative(async () => {
-      if (generation !== scheduleGeneration) return
-      const channelId = await ensureAlertChannel(tuneUri)
+      const channelId = await ensureAlertChannel(normalizedTune)
+      // Alert immediately through the chosen channel. Scheduling a 5-second alarm
+      // looked dead when Android 12+ denied exact alarms (inexact alarms can wait
+      // up to an hour), and an immediate post also proves the channel sound works.
+      if (isTunePickerAvailable()) {
+        try {
+          await NotificationTune.postTestNotification({ channelId, uri: normalizedTune, title, body })
+          await cleanupOldAlertChannels(channelId)
+          return
+        } catch (error) {
+          // Older APK builds without this native method fall through to the
+          // scheduled test notification below. Permission failures also fail there.
+          if (!/not implemented|method not found|no method|unavailable/i.test(String(error))) throw error
+        }
+      }
       await LocalNotifications.schedule({
         notifications: [{
           id: 2_000_001,
@@ -223,7 +228,7 @@ export async function sendTestNotification({
           channelId,
         }],
       })
-      if (generation === scheduleGeneration) await cleanupOldAlertChannels(channelId)
+      await cleanupOldAlertChannels(channelId)
     })
   }
 

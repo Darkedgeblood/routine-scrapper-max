@@ -190,6 +190,39 @@
   background: radial-gradient(120% 60% at 50% -10%, rgba(120, 120, 128, 0.16), rgba(120, 120, 128, 0) 70%);
 }
 
+/* Android only: when the WebView draws edge-to-edge (WebView 140+) the page
+   owns the system bar strips. Keep the status strip on the system theme color
+   and the navigation strip on the app background, matching the native shell
+   used on older WebViews. In padded mode env(safe-area-inset-*) is 0px, so
+   these overlays take no space and stay invisible. */
+html.native-android-bars .ios-scene::after,
+html.native-android-bars body::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  pointer-events: none;
+  background: var(--native-bottom-strip-color, #000000);
+}
+html.native-android-bars .ios-scene::after {
+  top: 0;
+  height: env(safe-area-inset-top);
+  background: var(--native-top-strip-color, #303030);
+}
+html.native-android-bars body::after {
+  bottom: 0;
+  height: env(safe-area-inset-bottom);
+}
+html.native-android-bars {
+  --native-top-strip-color: #fafafa;
+}
+@media (prefers-color-scheme: dark) {
+  html.native-android-bars {
+    --native-top-strip-color: #303030;
+  }
+}
+
 /* Base panel (iOS grouped cell: white card, hairline border, whisper shadow) */
 /* Glass surfaces: the fill is clipped to the padding box while a gradient rim
    hugs the 1px border. A tapered rim reads as a soft glass edge, where a flat

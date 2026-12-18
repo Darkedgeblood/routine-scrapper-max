@@ -56,6 +56,8 @@ async function notifyAboutUpdate(update: AppUpdate) {
         : `Version ${version} is ready. Tap to download and install it.`,
       schedule: { at: new Date(Date.now() + 2_000), allowWhileIdle: true },
       channelId: UPDATE_CHANNEL_ID,
+      // Never open Android's exact-alarm settings just to mention an update.
+      isExactNotification: false,
       extra: { type: 'app-update', apkUrl: update.apkUrl },
     }],
   })

@@ -45,4 +45,7 @@ repositories {
 
 dependencies {
     implementation project(':capacitor-android')
+    // Plugin#getActivity() exposes Capacitor's AppCompatActivity type.
+    def appCompatVersion = rootProject.hasProperty('androidxAppCompatVersion') ? rootProject.ext.androidxAppCompatVersion : '1.7.1'
+    implementation "androidx.appcompat:appcompat:$appCompatVersion"
 }

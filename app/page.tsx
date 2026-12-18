@@ -37,6 +37,7 @@ import {
   stopAlertTunePreview,
   syncScheduledNotifications,
 } from '@/lib/notification-scheduler'
+import { syncNativeBarsTheme } from '@/lib/native-system-bars'
 import {
   DEFAULT_TUNE_LABEL,
   TUNE_STORAGE_KEY,
@@ -261,6 +262,11 @@ export default function Page() {
 
   useEffect(() => () => { void stopAlertTunePreview() }, [])
 
+  // Match the Android bottom navigation strip to the app scene background.
+  useEffect(() => {
+    void syncNativeBarsTheme(dark)
+  }, [dark])
+
   const chooseThemeMode = (mode: ThemeMode) => {
     const nextDark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
     setThemeMode(mode)
@@ -348,9 +354,9 @@ export default function Page() {
     setNotificationError(null)
     try {
       await sendTestNotification({ tuneUri: notificationTune, exactAlarmsAllowed: exactAlarmsAllowed === true })
-      setNotificationStatus('Test alert scheduled for 5 seconds from now.')
+      setNotificationStatus('Test alert sent. Listen for your chosen tune.')
     } catch {
-      setNotificationError('Test alert could not be scheduled. Check your phone notification settings.')
+      setNotificationError('Test alert could not be sent. Check your phone notification settings.')
     }
   }, [notificationTune, exactAlarmsAllowed])
 
