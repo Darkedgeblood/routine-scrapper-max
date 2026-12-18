@@ -52,6 +52,7 @@ import {
   getBatch69Exams,
   getBatch69PausedClassDates,
   isBatch69FinalExamDay,
+  isBatch69FinalExamPeriod,
   isBatch69MidtermPeriod,
 } from '@/lib/exam-routine'
 import { usePersonalRoutine } from '@/hooks/use-personal-routine'
@@ -446,7 +447,8 @@ export default function Page() {
   const selectedDateKey = selectedDate ? toDateKey(selectedDate) : null
   const midtermPeriod = isBatch69MidtermPeriod(selectedDateKey, selectedSection)
   const finalExamDay = isBatch69FinalExamDay(selectedDateKey, selectedSection)
-  const examPause = midtermPeriod || finalExamDay
+  const finalExamPeriod = isBatch69FinalExamPeriod(selectedDateKey, selectedSection)
+  const examPause = midtermPeriod || finalExamPeriod
   const selectedExams = useMemo(
     () => getBatch69Exams(selectedDateKey, selectedSection),
     [selectedDateKey, selectedSection]
@@ -505,7 +507,7 @@ export default function Page() {
       }
       const dateKey = date ? toDateKey(date) : null
       const midtermPause = isBatch69MidtermPeriod(dateKey, selectedSection)
-      const examPause = midtermPause || isBatch69FinalExamDay(dateKey, selectedSection)
+      const examPause = midtermPause || isBatch69FinalExamPeriod(dateKey, selectedSection)
       const classes = dateKey ? buildDayClasses(sectionClasses, dateKey, weekDateKeys, custom.moves) : []
       counts[day] = classes.filter(
         (item) =>
@@ -593,8 +595,8 @@ export default function Page() {
       ? examLabel
       : midtermPeriod
         ? 'Midterm exam period'
-        : finalExamDay
-          ? 'Final exam day'
+        : finalExamPeriod
+          ? 'Final exam period'
           : isViewingToday ? 'Next up' : 'First class'
   const upNextEmpty = isViewingToday && activeClasses.length > 0 ? 'No more classes' : 'No classes'
 
@@ -606,8 +608,8 @@ export default function Page() {
     ? `${selectedExams[0].courseCode} · ${selectedExams[0].startTime} - ${selectedExams[0].endTime}`
     : midtermPeriod
     ? 'All classes are paused during exams'
-    : finalExamDay
-    ? 'All classes are paused for the final exam'
+    : finalExamPeriod
+    ? finalExamDay ? 'All classes are paused for the final exam' : 'All classes are paused during final exams'
     : upcomingClass
     ? `${upcomingClass.courseCode} · ${upcomingClass.startTime} - ${upcomingClass.endTime}`
     : upNextEmpty

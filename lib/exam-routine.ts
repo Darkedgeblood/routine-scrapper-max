@@ -67,10 +67,19 @@ export const BATCH_69_MIDTERM_PAUSED_CLASS_DATES = [
   '2026-11-04',
 ] as const
 
-// Final exams fall on Saturday, Monday, and Wednesday; classes resume between them.
-export const BATCH_69_FINAL_EXAM_PAUSED_CLASS_DATES = [
+// Final exams run Dec 19-23. The whole stretch is class-free: regular classes
+// and retakes stay cleared until the next semester routine is published.
+export const BATCH_69_FINAL_EXAM_DAYS = [
   '2026-12-19',
   '2026-12-21',
+  '2026-12-23',
+] as const
+
+export const BATCH_69_FINAL_EXAM_PAUSED_CLASS_DATES = [
+  '2026-12-19',
+  '2026-12-20',
+  '2026-12-21',
+  '2026-12-22',
   '2026-12-23',
 ] as const
 
@@ -85,7 +94,13 @@ export function isBatch69MidtermPeriod(date: string | null, section: string) {
 
 export function isBatch69FinalExamDay(date: string | null, section: string) {
   return !!date && isBatch69Section(section) &&
-    (BATCH_69_FINAL_EXAM_PAUSED_CLASS_DATES as readonly string[]).includes(date)
+    (BATCH_69_FINAL_EXAM_DAYS as readonly string[]).includes(date)
+}
+
+/** True for every date in the final exam stretch (Dec 19-23), exam day or not. */
+export function isBatch69FinalExamPeriod(date: string | null, section: string) {
+  return !!date && isBatch69Section(section) &&
+    date >= BATCH_69_FINAL_EXAM_PERIOD.start && date <= BATCH_69_FINAL_EXAM_PERIOD.end
 }
 
 /** Dates where regular and personal retake classes are hidden for Batch 69. */
@@ -94,13 +109,13 @@ export function getBatch69PausedClassDates(section: string): readonly string[] {
   return [...BATCH_69_MIDTERM_PAUSED_CLASS_DATES, ...BATCH_69_FINAL_EXAM_PAUSED_CLASS_DATES]
 }
 
-/** Hide routine classes on midterm and final exam days. */
+/** Hide routine classes during midterms and the whole final exam stretch. */
 export function filterExamPeriodClasses<T>(
   classes: T[],
   date: string | null,
   section: string
 ): T[] {
-  return isBatch69MidtermPeriod(date, section) || isBatch69FinalExamDay(date, section) ? [] : classes
+  return isBatch69MidtermPeriod(date, section) || isBatch69FinalExamPeriod(date, section) ? [] : classes
 }
 
 // Published Batch 69 mid-semester seat allocations, keyed by exam section.

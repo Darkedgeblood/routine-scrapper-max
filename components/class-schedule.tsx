@@ -9,6 +9,7 @@ import type { Exam } from '@/lib/exam-routine'
 import { ROUTINE_END_LABEL } from '@/lib/routine-validity'
 import { isHiddenRegular, shortDayFromFull, type ScheduledClass } from '@/lib/custom-schedule'
 import { isInactive, isOtherLabGroup, isSkippedCourse, teacherLabel, type RoutineDay } from '@/lib/routine-view'
+import { SemesterBreakGame } from '@/components/semester-break-game'
 
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF]/60 dark:focus-visible:ring-[#0A84FF]/60'
 
@@ -94,6 +95,7 @@ export const ClassSchedule = memo(function ClassSchedule({
             </p>
           </div>
         </article>
+        <SemesterBreakGame />
       </section>
     )
   }

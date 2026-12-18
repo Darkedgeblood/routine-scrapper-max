@@ -3,12 +3,11 @@
  * per device so the notice appears once for each changelog revision.
  */
 export const APP_CHANGELOG = {
-  id: 'web-2026-12-18-final-seat-plan',
+  id: 'web-2026-12-18-exam-break-pong',
   date: 'December 18, 2026',
   items: [
-    'The Fall 2026 final exam seat plan is now published for every Batch 69 section, A through P.',
-    'Open an exam date in the day bar to see your instructor initials, rooms, and seat counts for that exam.',
-    'All three finals use Slot B, 11:45 AM – 1:45 PM: Sat Dec 19 CSE221, Mon Dec 21 CSE215, and Wed Dec 23 AOL101.',
+    'Regular classes and personal retakes stay cleared from Dec 19 through Dec 23 for the final exams — including the off days in between — and remain hidden after the last final until the next semester routine is published.',
+    'Once Fall 2026 is complete, the routine screen now includes Break-time ping pong: drag the court (or use ← →) to rally against the AI. First to 5 wins.',
   ],
 } as const
 

@@ -574,6 +574,28 @@ html.native-android-bars {
 .sheet-grabber { width: 36px; height: 5px; border-radius: 999px; background: rgba(60, 60, 67, 0.28); }
 .dark .sheet-grabber { background: rgba(235, 235, 245, 0.3); }
 
+/* Break-time ping pong court: colours are read by the canvas renderer. */
+.pong-court {
+  --pong-line: rgba(60, 60, 67, 0.22);
+  --pong-ball: #007aff;
+  --pong-player: #007aff;
+  --pong-ai: #ff9f0a;
+  --pong-trail: rgba(0, 122, 255, 0.34);
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(0, 122, 255, 0.08), transparent 62%),
+    radial-gradient(circle at 50% 100%, rgba(255, 159, 10, 0.08), transparent 62%);
+}
+.dark .pong-court {
+  --pong-line: rgba(235, 235, 245, 0.2);
+  --pong-ball: #0a84ff;
+  --pong-player: #0a84ff;
+  --pong-ai: #ffb340;
+  --pong-trail: rgba(10, 132, 255, 0.4);
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(10, 132, 255, 0.14), transparent 62%),
+    radial-gradient(circle at 50% 100%, rgba(255, 179, 64, 0.12), transparent 62%);
+}
+
 /* ==========================================================================
    ACCESSIBILITY
    ========================================================================== */

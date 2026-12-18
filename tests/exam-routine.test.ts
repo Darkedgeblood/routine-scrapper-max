@@ -15,6 +15,7 @@ import {
   getBatch69MidtermExams,
   getBatch69PausedClassDates,
   isBatch69FinalExamDay,
+  isBatch69FinalExamPeriod,
   isBatch69MidtermPeriod,
 } from '../lib/exam-routine.ts'
 
@@ -289,7 +290,7 @@ test('lists every paused class date for Batch 69 and none for other batches', ()
   assert.deepEqual(getBatch69PausedClassDates('68_A'), [])
 })
 
-test('hides regular and personal retake classes on midterm and final exam days', () => {
+test('hides regular and personal retake classes across midterms and the final exam stretch', () => {
   const regularClass = { courseCode: 'CSE221', isRetake: false }
   const retakeClass = { courseCode: 'CSE215', isRetake: true }
 
@@ -301,10 +302,18 @@ test('hides regular and personal retake classes on midterm and final exam days',
     )
   }
 
-  assert.deepEqual(filterExamPeriodClasses([regularClass, retakeClass], '2026-12-20', '69_P'), [
-    regularClass,
-    retakeClass,
-  ])
+  // Dec 20 and 22 sit between final exams; classes stay cleared there too.
+  for (const date of ['2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23']) {
+    assert.equal(isBatch69FinalExamPeriod(date, '69_P'), true)
+    assert.deepEqual(filterExamPeriodClasses([regularClass, retakeClass], date, '69_P'), [])
+  }
+
+  assert.equal(isBatch69FinalExamPeriod('2026-12-24', '69_P'), false)
+  assert.equal(isBatch69FinalExamPeriod('2026-12-19', '68_A'), false)
+  assert.deepEqual(
+    filterExamPeriodClasses([regularClass, retakeClass], '2026-12-24', '69_P'),
+    [regularClass, retakeClass]
+  )
   assert.deepEqual(
     filterExamPeriodClasses([regularClass, retakeClass], '2026-11-05', '69_P'),
     [regularClass, retakeClass]
