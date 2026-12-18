@@ -10,6 +10,7 @@ import {
   BATCH_69_MIDTERM_PERIOD,
   filterExamPeriodClasses,
   getBatch69Exams,
+  getBatch69FinalExamList,
   getBatch69FinalExams,
   getBatch69MidtermExams,
   getBatch69PausedClassDates,
@@ -149,11 +150,111 @@ test('shows final exams only to Batch 69 sections on exam dates', () => {
   assert.equal(exam?.courseCode, 'CSE221')
   assert.equal(exam?.kind, 'final')
   assert.equal(exam?.slot, 'Slot B')
-  assert.equal(exam?.seatAllocation, null)
+  assert.deepEqual(exam?.seatAllocation, {
+    instructorInitials: 'SEA',
+    rooms: [{ room: '208', seats: 27 }, { room: '216', seats: 19 }],
+    totalSeats: 46,
+  })
 
   assert.deepEqual(getBatch69FinalExams('2026-12-20', '69_A'), [])
   assert.deepEqual(getBatch69FinalExams('2026-12-19', '68_A'), [])
   assert.deepEqual(getBatch69FinalExams(null, '69_A'), [])
+})
+
+test('returns a published final seat plan for every Batch 69 section', () => {
+  for (const suffix of 'ABCDEFGHIJKLMNOP') {
+    const exams = getBatch69FinalExamList(`69_${suffix}`)
+    assert.equal(exams.length, 3, `expected three final exams for section 69_${suffix}`)
+
+    for (const exam of exams) {
+      const allocation = exam.seatAllocation
+      assert.ok(allocation, `expected a final seat allocation for 69_${suffix} ${exam.courseCode}`)
+      assert.ok(allocation.instructorInitials, `expected teacher initials for 69_${suffix} ${exam.courseCode}`)
+      assert.ok(allocation.rooms.length > 0, `expected rooms for 69_${suffix} ${exam.courseCode}`)
+      assert.equal(
+        allocation.rooms.reduce((sum, room) => sum + room.seats, 0),
+        allocation.totalSeats,
+        `room counts should add up for 69_${suffix} ${exam.courseCode}`
+      )
+    }
+  }
+
+  const [sectionB] = getBatch69FinalExamList('69_B')
+  assert.deepEqual(sectionB?.seatAllocation, {
+    instructorInitials: 'MTN',
+    rooms: [{ room: '216', seats: 5 }, { room: '217', seats: 24 }, { room: '218', seats: 1 }],
+    totalSeats: 30,
+  })
+
+  const [sectionM] = getBatch69FinalExamList('69_M')
+  assert.deepEqual(sectionM?.seatAllocation, {
+    instructorInitials: 'AAA',
+    rooms: [{ room: 'G26', seats: 36 }, { room: 'G27', seats: 13 }],
+    totalSeats: 49,
+  })
+
+  assert.deepEqual(getBatch69FinalExamList('68_A'), [])
+  assert.deepEqual(getBatch69FinalExamList('69_Z'), [])
+})
+
+test('returns the published Section P final seat plan for all three Slot B exams', () => {
+  assert.deepEqual(
+    getBatch69FinalExamList('69_P').map(({ date, courseCode, seatAllocation }) => ({
+      date,
+      courseCode,
+      seatAllocation,
+    })),
+    [
+      {
+        date: '2026-12-19',
+        courseCode: 'CSE221',
+        seatAllocation: {
+          instructorInitials: 'SRS',
+          rooms: [{ room: 'ANX1-202', seats: 16 }, { room: 'ANX1-203', seats: 14 }, { room: 'ANX1-204', seats: 17 }],
+          totalSeats: 47,
+        },
+      },
+      {
+        date: '2026-12-21',
+        courseCode: 'CSE215',
+        seatAllocation: {
+          instructorInitials: 'SRRS',
+          rooms: [{ room: 'ANX1-202', seats: 16 }, { room: 'ANX1-203', seats: 16 }, { room: 'ANX1-204', seats: 16 }],
+          totalSeats: 48,
+        },
+      },
+      {
+        date: '2026-12-23',
+        courseCode: 'AOL101',
+        seatAllocation: {
+          instructorInitials: 'IEA',
+          rooms: [{ room: 'ANX1-202', seats: 14 }, { room: 'ANX1-203', seats: 16 }, { room: 'ANX1-204', seats: 21 }],
+          totalSeats: 51,
+        },
+      },
+    ]
+  )
+
+  for (const exam of getBatch69FinalExamList('69_P')) {
+    const allocation = exam.seatAllocation
+    assert.ok(allocation)
+    assert.equal(
+      allocation.rooms.reduce((sum, room) => sum + room.seats, 0),
+      allocation.totalSeats,
+      `${exam.courseCode} room counts should add up`
+    )
+  }
+
+  assert.deepEqual(getBatch69FinalExamList('68_A'), [])
+  assert.deepEqual(getBatch69FinalExamList('69_Z'), [])
+})
+
+test('returns each published final exam with its Section P seat allocation', () => {
+  const [exam] = getBatch69FinalExams('2026-12-23', '69_P')
+  assert.equal(exam?.kind, 'final')
+  assert.equal(exam?.courseCode, 'AOL101')
+  assert.equal(exam?.seatAllocation?.instructorInitials, 'IEA')
+  assert.equal(exam?.seatAllocation?.totalSeats, 51)
 })
 
 test('merges midterm and final exams for the selected date', () => {

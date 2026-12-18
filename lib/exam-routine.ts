@@ -8,10 +8,10 @@ export type Exam = {
   startTime: string
   endTime: string
   slot: string
-  seatAllocation: MidtermSeatAllocation | null
+  seatAllocation: SeatAllocation | null
 }
 
-export type MidtermSeatAllocation = {
+export type SeatAllocation = {
   instructorInitials: string
   rooms: readonly { room: string; seats: number }[]
   totalSeats: number
@@ -23,7 +23,17 @@ type MidtermExamData = {
   courseTitle: string
   startTime: string
   endTime: string
-  seatAllocationsBySection?: Readonly<Record<string, MidtermSeatAllocation>>
+  seatAllocationsBySection?: Readonly<Record<string, SeatAllocation>>
+}
+
+export type FinalExamData = {
+  date: string
+  courseCode: string
+  courseTitle: string
+  startTime: string
+  endTime: string
+  slot: string
+  seatAllocationsBySection?: Readonly<Record<string, SeatAllocation>>
 }
 
 export type FinalExam = {
@@ -33,6 +43,7 @@ export type FinalExam = {
   startTime: string
   endTime: string
   slot: string
+  seatAllocation: SeatAllocation | null
 }
 
 export const BATCH_69_MIDTERM_PERIOD = {
@@ -93,7 +104,7 @@ export function filterExamPeriodClasses<T>(
 }
 
 // Published Batch 69 mid-semester seat allocations, keyed by exam section.
-const CSE221_SEAT_ALLOCATIONS_BY_SECTION: Readonly<Record<string, MidtermSeatAllocation>> = {
+const CSE221_SEAT_ALLOCATIONS_BY_SECTION: Readonly<Record<string, SeatAllocation>> = {
   '69_A': {
     instructorInitials: 'SEA',
     rooms: [{ room: 'ANX1-101', seats: 26 }, { room: 'ANX1-102', seats: 16 }, { room: 'ANX1-103', seats: 4 }],
@@ -177,7 +188,7 @@ const CSE221_SEAT_ALLOCATIONS_BY_SECTION: Readonly<Record<string, MidtermSeatAll
 }
 
 // The Nov 1 CSE215 image publishes allocations for sections I-P only.
-const CSE215_SEAT_ALLOCATIONS_BY_SECTION: Readonly<Record<string, MidtermSeatAllocation>> = {
+const CSE215_SEAT_ALLOCATIONS_BY_SECTION: Readonly<Record<string, SeatAllocation>> = {
   '69_I': {
     instructorInitials: 'NUM',
     rooms: [{ room: '220', seats: 19 }, { room: '221', seats: 24 }, { room: '222', seats: 8 }],
@@ -246,8 +257,257 @@ export const BATCH_69_MIDTERM_EXAMS: readonly MidtermExamData[] = [
   },
 ]
 
-// Final examination routine for CSE Batch 69, Fall 2026. Every exam uses Slot B.
-export const BATCH_69_FINAL_EXAMS: readonly FinalExam[] = [
+// Published Batch 69 final seat plan (all exams Slot B), keyed by exam section.
+const CSE221_FINAL_SEAT_ALLOCATIONS_BY_SECTION: Readonly<Record<string, SeatAllocation>> = {
+  '69_A': {
+    instructorInitials: 'SEA',
+    rooms: [{ room: '208', seats: 27 }, { room: '216', seats: 19 }],
+    totalSeats: 46,
+  },
+  '69_B': {
+    instructorInitials: 'MTN',
+    rooms: [{ room: '216', seats: 5 }, { room: '217', seats: 24 }, { room: '218', seats: 1 }],
+    totalSeats: 30,
+  },
+  '69_C': {
+    instructorInitials: 'SZ',
+    rooms: [{ room: '218', seats: 23 }, { room: '219', seats: 24 }],
+    totalSeats: 47,
+  },
+  '69_D': {
+    instructorInitials: 'SZ',
+    rooms: [{ room: '220', seats: 24 }, { room: '221', seats: 24 }, { room: '222', seats: 3 }],
+    totalSeats: 51,
+  },
+  '69_E': {
+    instructorInitials: 'AUA',
+    rooms: [{ room: '222', seats: 21 }, { room: '223', seats: 24 }, { room: '224', seats: 5 }],
+    totalSeats: 50,
+  },
+  '69_F': {
+    instructorInitials: 'SZ',
+    rooms: [{ room: '224', seats: 19 }, { room: '303', seats: 24 }, { room: '304', seats: 7 }],
+    totalSeats: 50,
+  },
+  '69_G': {
+    instructorInitials: 'SZ',
+    rooms: [{ room: '304', seats: 17 }, { room: '305', seats: 24 }, { room: '306', seats: 10 }],
+    totalSeats: 51,
+  },
+  '69_H': {
+    instructorInitials: 'SEA',
+    rooms: [{ room: '306', seats: 14 }, { room: '307', seats: 28 }, { room: '318A', seats: 7 }],
+    totalSeats: 49,
+  },
+  '69_I': {
+    instructorInitials: 'MIZ',
+    rooms: [{ room: '318A', seats: 17 }, { room: '318B', seats: 24 }, { room: '320', seats: 10 }],
+    totalSeats: 51,
+  },
+  '69_J': {
+    instructorInitials: 'PPC',
+    rooms: [{ room: '320', seats: 37 }, { room: '514', seats: 14 }],
+    totalSeats: 51,
+  },
+  '69_K': {
+    instructorInitials: 'MIZ',
+    rooms: [{ room: '514', seats: 10 }, { room: '515', seats: 24 }, { room: '516', seats: 16 }],
+    totalSeats: 50,
+  },
+  '69_L': {
+    instructorInitials: 'PPC',
+    rooms: [{ room: '516', seats: 8 }, { room: '518', seats: 39 }, { room: 'G26', seats: 4 }],
+    totalSeats: 51,
+  },
+  '69_M': {
+    instructorInitials: 'AAA',
+    rooms: [{ room: 'G26', seats: 36 }, { room: 'G27', seats: 13 }],
+    totalSeats: 49,
+  },
+  '69_N': {
+    instructorInitials: 'MIZ',
+    rooms: [{ room: 'ANX1-101', seats: 26 }, { room: 'ANX1-102', seats: 14 }, { room: 'ANX1-103', seats: 10 }],
+    totalSeats: 50,
+  },
+  '69_O': {
+    instructorInitials: 'AAA',
+    rooms: [{ room: 'ANX1-103', seats: 14 }, { room: 'ANX1-201', seats: 24 }, { room: 'ANX1-202', seats: 10 }],
+    totalSeats: 48,
+  },
+  '69_P': {
+    instructorInitials: 'SRS',
+    rooms: [{ room: 'ANX1-202', seats: 16 }, { room: 'ANX1-203', seats: 14 }, { room: 'ANX1-204', seats: 17 }],
+    totalSeats: 47,
+  },
+}
+
+const CSE215_FINAL_SEAT_ALLOCATIONS_BY_SECTION: Readonly<Record<string, SeatAllocation>> = {
+  '69_A': {
+    instructorInitials: 'MSU',
+    rooms: [{ room: '208', seats: 27 }, { room: '216', seats: 21 }],
+    totalSeats: 48,
+  },
+  '69_B': {
+    instructorInitials: 'NAB',
+    rooms: [{ room: '216', seats: 3 }, { room: '217', seats: 24 }, { room: '218', seats: 3 }],
+    totalSeats: 30,
+  },
+  '69_C': {
+    instructorInitials: 'MSU',
+    rooms: [{ room: '218', seats: 21 }, { room: '219', seats: 24 }, { room: '220', seats: 3 }],
+    totalSeats: 48,
+  },
+  '69_D': {
+    instructorInitials: 'NAB',
+    rooms: [{ room: '220', seats: 21 }, { room: '221', seats: 24 }, { room: '222', seats: 5 }],
+    totalSeats: 50,
+  },
+  '69_E': {
+    instructorInitials: 'BM',
+    rooms: [{ room: '222', seats: 19 }, { room: '223', seats: 24 }, { room: '224', seats: 8 }],
+    totalSeats: 51,
+  },
+  '69_F': {
+    instructorInitials: 'EHL',
+    rooms: [{ room: '224', seats: 16 }, { room: '303', seats: 24 }, { room: '304', seats: 11 }],
+    totalSeats: 51,
+  },
+  '69_G': {
+    instructorInitials: 'MRH',
+    rooms: [{ room: '304', seats: 13 }, { room: '305', seats: 24 }, { room: '306', seats: 14 }],
+    totalSeats: 51,
+  },
+  '69_H': {
+    instructorInitials: 'BM',
+    rooms: [{ room: '306', seats: 10 }, { room: '307', seats: 28 }, { room: '318A', seats: 12 }],
+    totalSeats: 50,
+  },
+  '69_I': {
+    instructorInitials: 'NUM',
+    rooms: [{ room: '318A', seats: 12 }, { room: '318B', seats: 24 }, { room: '320', seats: 15 }],
+    totalSeats: 51,
+  },
+  '69_J': {
+    instructorInitials: 'MLR',
+    rooms: [{ room: '320', seats: 32 }, { room: '514', seats: 18 }],
+    totalSeats: 50,
+  },
+  '69_K': {
+    instructorInitials: 'MNS',
+    rooms: [{ room: '514', seats: 6 }, { room: '515', seats: 24 }, { room: '516', seats: 21 }],
+    totalSeats: 51,
+  },
+  '69_L': {
+    instructorInitials: 'SRRS',
+    rooms: [{ room: '516', seats: 3 }, { room: '518', seats: 39 }, { room: 'G26', seats: 9 }],
+    totalSeats: 51,
+  },
+  '69_M': {
+    instructorInitials: 'NUM',
+    rooms: [{ room: 'G26', seats: 31 }, { room: 'G27', seats: 19 }],
+    totalSeats: 50,
+  },
+  '69_N': {
+    instructorInitials: 'MLR',
+    rooms: [{ room: 'ANX1-101', seats: 26 }, { room: 'ANX1-102', seats: 16 }, { room: 'ANX1-103', seats: 9 }],
+    totalSeats: 51,
+  },
+  '69_O': {
+    instructorInitials: 'MNS',
+    rooms: [{ room: 'ANX1-103', seats: 15 }, { room: 'ANX1-201', seats: 24 }, { room: 'ANX1-202', seats: 10 }],
+    totalSeats: 49,
+  },
+  '69_P': {
+    instructorInitials: 'SRRS',
+    rooms: [{ room: 'ANX1-202', seats: 16 }, { room: 'ANX1-203', seats: 16 }, { room: 'ANX1-204', seats: 16 }],
+    totalSeats: 48,
+  },
+}
+
+const AOL101_FINAL_SEAT_ALLOCATIONS_BY_SECTION: Readonly<Record<string, SeatAllocation>> = {
+  '69_A': {
+    instructorInitials: 'AAM',
+    rooms: [{ room: '208', seats: 27 }, { room: '216', seats: 22 }],
+    totalSeats: 49,
+  },
+  '69_B': {
+    instructorInitials: 'MIN',
+    rooms: [{ room: '216', seats: 2 }, { room: '217', seats: 24 }, { room: '218', seats: 8 }],
+    totalSeats: 34,
+  },
+  '69_C': {
+    instructorInitials: 'AAM',
+    rooms: [{ room: '218', seats: 16 }, { room: '219', seats: 24 }, { room: '220', seats: 10 }],
+    totalSeats: 50,
+  },
+  '69_D': {
+    instructorInitials: 'MIN',
+    rooms: [{ room: '220', seats: 14 }, { room: '221', seats: 24 }, { room: '222', seats: 13 }],
+    totalSeats: 51,
+  },
+  '69_E': {
+    instructorInitials: 'UH',
+    rooms: [{ room: '222', seats: 11 }, { room: '223', seats: 24 }, { room: '224', seats: 16 }],
+    totalSeats: 51,
+  },
+  '69_F': {
+    instructorInitials: 'DRAR',
+    rooms: [{ room: '224', seats: 8 }, { room: '303', seats: 24 }, { room: '304', seats: 19 }],
+    totalSeats: 51,
+  },
+  '69_G': {
+    instructorInitials: 'UH',
+    rooms: [{ room: '304', seats: 5 }, { room: '305', seats: 24 }, { room: '306', seats: 22 }],
+    totalSeats: 51,
+  },
+  '69_H': {
+    instructorInitials: 'DRAR',
+    rooms: [{ room: '306', seats: 2 }, { room: '307', seats: 28 }, { room: '318A', seats: 20 }],
+    totalSeats: 50,
+  },
+  '69_I': {
+    instructorInitials: 'TRN',
+    rooms: [{ room: '318A', seats: 4 }, { room: '318B', seats: 24 }, { room: '320', seats: 23 }],
+    totalSeats: 51,
+  },
+  '69_J': {
+    instructorInitials: 'NNT',
+    rooms: [{ room: '320', seats: 24 }, { room: '514', seats: 24 }, { room: '515', seats: 3 }],
+    totalSeats: 51,
+  },
+  '69_K': {
+    instructorInitials: 'TRN',
+    rooms: [{ room: '515', seats: 21 }, { room: '516', seats: 24 }, { room: '518', seats: 6 }],
+    totalSeats: 51,
+  },
+  '69_L': {
+    instructorInitials: 'NNT',
+    rooms: [{ room: '518', seats: 33 }, { room: 'G26', seats: 18 }],
+    totalSeats: 51,
+  },
+  '69_M': {
+    instructorInitials: 'AAM',
+    rooms: [{ room: 'G26', seats: 22 }, { room: 'G27', seats: 29 }],
+    totalSeats: 51,
+  },
+  '69_N': {
+    instructorInitials: 'NNT',
+    rooms: [{ room: 'ANX1-101', seats: 26 }, { room: 'ANX1-102', seats: 16 }, { room: 'ANX1-103', seats: 9 }],
+    totalSeats: 51,
+  },
+  '69_O': {
+    instructorInitials: 'AAM',
+    rooms: [{ room: 'ANX1-103', seats: 15 }, { room: 'ANX1-201', seats: 24 }, { room: 'ANX1-202', seats: 12 }],
+    totalSeats: 51,
+  },
+  '69_P': {
+    instructorInitials: 'IEA',
+    rooms: [{ room: 'ANX1-202', seats: 14 }, { room: 'ANX1-203', seats: 16 }, { room: 'ANX1-204', seats: 21 }],
+    totalSeats: 51,
+  },
+}
+
+export const BATCH_69_FINAL_EXAMS: readonly FinalExamData[] = [
   {
     date: '2026-12-19',
     courseCode: 'CSE221',
@@ -255,6 +515,7 @@ export const BATCH_69_FINAL_EXAMS: readonly FinalExam[] = [
     startTime: '11:45 AM',
     endTime: '01:45 PM',
     slot: 'Slot B',
+    seatAllocationsBySection: CSE221_FINAL_SEAT_ALLOCATIONS_BY_SECTION,
   },
   {
     date: '2026-12-21',
@@ -263,6 +524,7 @@ export const BATCH_69_FINAL_EXAMS: readonly FinalExam[] = [
     startTime: '11:45 AM',
     endTime: '01:45 PM',
     slot: 'Slot B',
+    seatAllocationsBySection: CSE215_FINAL_SEAT_ALLOCATIONS_BY_SECTION,
   },
   {
     date: '2026-12-23',
@@ -271,6 +533,7 @@ export const BATCH_69_FINAL_EXAMS: readonly FinalExam[] = [
     startTime: '11:45 AM',
     endTime: '01:45 PM',
     slot: 'Slot B',
+    seatAllocationsBySection: AOL101_FINAL_SEAT_ALLOCATIONS_BY_SECTION,
   },
 ]
 
@@ -286,14 +549,22 @@ export function getBatch69MidtermExams(date: string | null, section: string): Ex
     }))
 }
 
+/** Final exam routine for a Batch 69 section, including published seat allocations. */
+export function getBatch69FinalExamList(section: string): FinalExam[] {
+  if (!isBatch69Section(section)) return []
+  return BATCH_69_FINAL_EXAMS.map(({ seatAllocationsBySection, ...exam }) => ({
+    ...exam,
+    seatAllocation: seatAllocationsBySection?.[section] ?? null,
+  }))
+}
+
 export function getBatch69FinalExams(date: string | null, section: string): Exam[] {
   if (!date || !isBatch69Section(section)) return []
-  return BATCH_69_FINAL_EXAMS
+  return getBatch69FinalExamList(section)
     .filter((exam) => exam.date === date)
     .map((exam) => ({
       ...exam,
       kind: 'final' as const,
-      seatAllocation: null,
     }))
 }
 

@@ -3,6 +3,7 @@ import { GraduationCap } from 'lucide-react'
 import {
   BATCH_69_FINAL_EXAMS,
   BATCH_69_FINAL_EXAM_PERIOD,
+  getBatch69FinalExamList,
   type FinalExam,
 } from '@/lib/exam-routine'
 
@@ -54,6 +55,24 @@ function ExamRow({ exam, todayKey }: { exam: FinalExam; todayKey: string }) {
           )}
         </div>
         <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">{exam.courseTitle}</p>
+        {exam.seatAllocation && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1" aria-label={`Seat allocation for ${exam.courseCode}`}>
+            <span className="rounded-md bg-[#007AFF]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#007AFF] dark:bg-[#0A84FF]/15 dark:text-[#0A84FF]">
+              {exam.seatAllocation.instructorInitials}
+            </span>
+            {exam.seatAllocation.rooms.map(({ room, seats }) => (
+              <span
+                key={room}
+                className="whitespace-nowrap rounded-md bg-black/[0.04] px-1.5 py-0.5 text-[10px] tabular-nums text-slate-600 dark:bg-white/[0.06] dark:text-slate-300"
+              >
+                {room} · {seats}
+              </span>
+            ))}
+            <span className="whitespace-nowrap px-0.5 text-[10px] font-semibold tabular-nums text-slate-500 dark:text-slate-400">
+              {exam.seatAllocation.totalSeats} seats
+            </span>
+          </div>
+        )}
       </div>
       <div className="shrink-0 text-right">
         <p className="text-[12px] font-semibold tabular-nums">{exam.startTime}</p>
@@ -64,8 +83,11 @@ function ExamRow({ exam, todayKey }: { exam: FinalExam; todayKey: string }) {
 }
 
 /** Seasonal final exam card, visible to Batch 69 until the last exam day. */
-export function FinalExamSchedule({ todayKey }: { todayKey: string | null }) {
+export function FinalExamSchedule({ todayKey, section }: { todayKey: string | null; section: string }) {
   if (!todayKey || todayKey > BATCH_69_FINAL_EXAM_PERIOD.end) return null
+  const exams = getBatch69FinalExamList(section)
+  if (exams.length === 0) return null
+  const hasSeatPlan = exams.some((exam) => exam.seatAllocation)
 
   return (
     <section aria-labelledby="final-exam-routine-title" className="panel mt-3 rounded-3xl p-4 sm:p-5">
@@ -90,13 +112,15 @@ export function FinalExamSchedule({ todayKey }: { todayKey: string | null }) {
       </div>
 
       <ol className="mt-3 space-y-2">
-        {BATCH_69_FINAL_EXAMS.map((exam) => (
+        {exams.map((exam) => (
           <ExamRow key={exam.date} exam={exam} todayKey={todayKey} />
         ))}
       </ol>
 
       <p className="mt-3 text-[11px] text-slate-500 dark:text-slate-400">
-        Room allocations will be announced by the department.
+        {hasSeatPlan
+          ? `Seat plan for ${section} · Fall 2026 final exams (Slot B).`
+          : 'Room allocations will be announced by the department.'}
       </p>
     </section>
   )

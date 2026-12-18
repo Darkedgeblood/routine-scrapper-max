@@ -705,7 +705,7 @@ export default function Page() {
             totalDurationMinutes={totalDurationMinutes}
           />
 
-          <FinalExamSchedule todayKey={clockDateKey} />
+          <FinalExamSchedule todayKey={clockDateKey} section={selectedSection} />
 
           <DashboardReminders
             isSignedIn={!!auth.user}
