@@ -16,7 +16,6 @@ import { FeatureCenterSheet } from '@/components/feature-center-sheet'
 import { ClassActionsSheet } from '@/components/class-actions-sheet'
 import { DashboardHeader } from '@/components/dashboard-header'
 import { DashboardOverview } from '@/components/dashboard-overview'
-import { FinalExamSchedule } from '@/components/final-exam-schedule'
 import { DashboardReminders } from '@/components/dashboard-reminders'
 import { ClassSchedule } from '@/components/class-schedule'
 import { DayTabBar } from '@/components/day-tab-bar'
@@ -704,8 +703,6 @@ export default function Page() {
             regularCount={regularCount}
             totalDurationMinutes={totalDurationMinutes}
           />
-
-          <FinalExamSchedule todayKey={clockDateKey} section={selectedSection} />
 
           <DashboardReminders
             isSignedIn={!!auth.user}

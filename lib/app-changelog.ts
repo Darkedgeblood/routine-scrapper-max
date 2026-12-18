@@ -7,7 +7,7 @@ export const APP_CHANGELOG = {
   date: 'December 18, 2026',
   items: [
     'The Fall 2026 final exam seat plan is now published for every Batch 69 section, A through P.',
-    'Open your section’s Final exam routine or any final exam card to see your instructor initials, rooms, and seat counts for all three exams.',
+    'Open an exam date in the day bar to see your instructor initials, rooms, and seat counts for that exam.',
     'All three finals use Slot B, 11:45 AM – 1:45 PM: Sat Dec 19 CSE221, Mon Dec 21 CSE215, and Wed Dec 23 AOL101.',
   ],
 } as const
