@@ -597,10 +597,45 @@ html.native-android-bars {
 }
 
 /* ==========================================================================
+   SEASONAL SNOWFALL
+   ========================================================================== */
+
+.seasonal-snowfall {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+  contain: paint;
+}
+
+.seasonal-snowflake {
+  position: absolute;
+  top: -8vh;
+  left: var(--snow-left);
+  width: var(--snow-size);
+  height: var(--snow-size);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  opacity: 0;
+  filter: blur(var(--snow-blur));
+  box-shadow: 0 0 7px rgba(255, 255, 255, 0.52);
+  animation: seasonal-snowfall var(--snow-duration) linear var(--snow-delay) infinite;
+}
+
+@keyframes seasonal-snowfall {
+  0% { opacity: 0; transform: translate3d(0, -8vh, 0); }
+  8% { opacity: var(--snow-opacity); }
+  88% { opacity: var(--snow-opacity); }
+  100% { opacity: 0; transform: translate3d(var(--snow-drift), 110vh, 0); }
+}
+
+/* ==========================================================================
    ACCESSIBILITY
    ========================================================================== */
 
 @media (prefers-reduced-motion: reduce) {
+  .seasonal-snowfall { display: none; }
   .animate-app-intro,
   .animate-splash-fade,
   .day-content-enter {

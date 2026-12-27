@@ -2,6 +2,7 @@ import { Inter } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import Script from 'next/script'
+import { SeasonalSnowfall } from '@/components/seasonal-snowfall'
 import './globals.css'
 
 // Inter is the fallback font for non-Apple devices (Android/Windows).
@@ -38,6 +39,7 @@ export default function RootLayout({
     <html lang="en">
       <body className={`antialiased ${inter.variable}`}>
         {children}
+        <SeasonalSnowfall />
         {process.env.NODE_ENV === 'production' && <Analytics />}
         <Script id="register-sw" strategy="afterInteractive">
           {`
